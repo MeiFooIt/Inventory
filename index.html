@@ -57,6 +57,24 @@
 </head>
 <body class="bg-slate-100 text-slate-800 font-sans min-h-screen flex flex-col pb-20 md:pb-0">
 
+  <!-- 進場黑透模糊安全鎖屏 (未輸入正確 PIN 前遮蔽背後所有內容) -->
+  <div id="appLockOverlay" class="fixed inset-0 z-[100] bg-slate-950/80 backdrop-blur-xl flex items-center justify-center p-4 transition-opacity duration-300">
+    <div class="bg-slate-900/85 border border-white/15 rounded-3xl max-w-xs w-full p-6 shadow-2xl text-center text-white">
+      <div class="w-12 h-12 rounded-2xl bg-brand-600/30 border border-brand-500/40 text-brand-100 flex items-center justify-center mx-auto mb-3 text-xl">
+        🔒
+      </div>
+      <h2 class="text-base font-bold tracking-wide mb-1">系統安全鎖定</h2>
+      <p class="text-xs text-slate-400 mb-4">請輸入存取 PIN 碼解鎖畫面</p>
+      <form onsubmit="unlockEntryScreen(event)" class="space-y-3">
+        <input type="password" id="entryPinInput" inputmode="numeric" autocomplete="off" placeholder="••••" class="w-full text-center tracking-[0.6em] text-xl font-bold bg-slate-800/90 border border-slate-700 rounded-xl p-3 text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-brand-500">
+        <div id="entryPinError" class="text-rose-400 text-xs hidden">PIN 碼不正確，請重新輸入</div>
+        <button type="submit" class="w-full bg-brand-600 hover:bg-brand-500 text-white font-semibold py-2.5 rounded-xl text-xs shadow-lg transition-all active:scale-95">
+          解鎖進入
+        </button>
+      </form>
+    </div>
+  </div>
+
   <!-- 頂部導航列 -->
   <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
     <div class="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between">
@@ -71,9 +89,11 @@
         </div>
       </div>
 
-      <!-- 操作人員與管理員解鎖 -->
+      <!-- 操作人員下拉選擇與管理員解鎖 -->
       <div class="flex items-center space-x-2">
-        <input type="text" id="operatorInput" oninput="updateOperator()" onchange="updateOperator()" value="" placeholder="輸入姓名" class="text-xs bg-slate-50 border border-rose-300 rounded-lg px-2 py-1.5 w-24 focus:outline-none focus:ring-2 focus:ring-brand-500 text-center animate-pulse placeholder-rose-400 font-bold">
+        <select id="operatorSelect" onchange="updateOperator()" class="text-xs bg-slate-50 border border-rose-300 rounded-lg px-2.5 py-1.5 min-w-[112px] max-w-[150px] focus:outline-none focus:ring-2 focus:ring-brand-500 animate-pulse text-rose-500 font-bold cursor-pointer">
+          <option value="">選擇同事姓名</option>
+        </select>
         <button id="adminLoginBtn" onclick="openAdminModal()" class="text-xs bg-slate-100 hover:bg-slate-200 text-slate-600 border border-slate-200 px-2.5 py-1.5 rounded-lg font-medium transition-colors flex items-center gap-1">
           🔒 <span class="hidden sm:inline">管理員登入</span>
         </button>
@@ -243,7 +263,7 @@
             </div>
             <div>
               <label class="block text-xs font-semibold text-slate-600 mb-1">CRM 編號 (Claim 錢財政編號) *</label>
-              <input type="text" id="reqAddCrm" required placeholder="如：EXP-0334-2026-..." class="w-full text-xs bg-slate-50 border border-slate-300 rounded-lg p-2.5 uppercase focus:ring-2 focus:ring-brand-500 outline-none">
+              <input type="text" id="reqAddCrm" required placeholder="如：EXP-2026-000195-..." class="w-full text-xs bg-slate-50 border border-slate-300 rounded-lg p-2.5 uppercase focus:ring-2 focus:ring-brand-500 outline-none">
             </div>
           </div>
 
@@ -331,36 +351,52 @@
       <div class="admin-only hidden bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-4">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
           <div>
-            <h3 class="text-sm font-bold text-slate-800">🔒 管理員：月結申請清單 & 相片容量管理</h3>
-            <p class="text-xs text-slate-500 mt-0.5">
-              目前暫存申請佔用：<b id="req-storage-kb" class="text-brand-600">0 KB</b> / 免費上限 1,048,576 KB (1 GB)。處理後刪除紀錄即可徹底釋放空間。
-            </p>
+            <h3 class="text-sm font-bold text-slate-800">📋 月結申請審批與容量管理 (管理員專用)</h3>
+            <p class="text-xs text-slate-500 mt-0.5">目前申請與相片佔用約 <b id="req-storage-kb" class="text-brand-600">0 KB</b>（免費雲端上限 1,048,576 KB）。月結入帳後可刪除釋放空間。</p>
           </div>
           <div class="flex flex-wrap gap-2">
-            <button onclick="exportRequestsToExcel()" class="text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-semibold px-3 py-2 rounded-lg shadow-sm">
-              📥 匯出申請表 Excel
+            <button type="button" onclick="exportRequestsToExcel()" class="text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-semibold px-3 py-2 rounded-lg shadow-sm">
+              📥 匯出月結申請 Excel
             </button>
-            <button onclick="clearProcessedRequests()" class="text-xs bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 font-semibold px-3 py-2 rounded-lg">
-              🧹 刪除所有「已處理」釋放空間
+            <button type="button" onclick="clearProcessedRequests()" class="text-xs bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 font-semibold px-3 py-2 rounded-lg">
+              🧹 一鍵刪除已處理紀錄
             </button>
           </div>
         </div>
-
         <div id="admin-requests-list" class="divide-y divide-slate-100 text-xs">
           <p class="text-slate-400 py-4 text-center">目前沒有待處理的新增或註銷申請</p>
         </div>
       </div>
     </section>
 
-    <!-- 視圖 5: 分派點存任務 (管理員專用) -->
+    <!-- 視圖 5: 分派點存任務與同事名單管理 (管理員專用) -->
     <section id="view-assign" class="space-y-4 hidden">
+      <!-- 新增：管理員設定同事名單 -->
+      <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-bold text-slate-800">👥 點存同事名單管理</h3>
+            <p class="text-xs text-slate-500 mt-0.5">在此新增同事姓名後，右上角選單及下方派工選單會即時同步，方便同事揀選自己名字查看負責清單。</p>
+          </div>
+          <div class="flex gap-2 w-full sm:w-auto">
+            <input type="text" id="newColleagueInput" placeholder="輸入同事名 (可用逗號分隔多個)" class="flex-1 sm:w-56 text-xs bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-brand-500 outline-none">
+            <button type="button" onclick="addColleagueNames()" class="bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold px-3.5 py-2 rounded-lg whitespace-nowrap shadow-sm">
+              ➕ 新增同事
+            </button>
+          </div>
+        </div>
+        <div id="colleague-tags-wrap" class="flex flex-wrap gap-2 pt-1">
+          <span class="text-xs text-slate-400">尚未建立同事名單</span>
+        </div>
+      </div>
+
       <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
         <!-- 左側：按分類與數量快速派工 -->
         <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3">
           <div>
             <h3 class="text-sm font-bold text-slate-800">🎯 分派同事點存資產</h3>
             <p class="text-xs text-slate-500 mt-1">
-              選擇分類及件數分派給指定同事。同事只需在右上角輸入相同姓名，掃描頁即會顯示其專屬點存清單與進度。
+              選擇分類及件數分派給指定同事。同事只需在右上角揀選自己姓名，掃描頁即會展開其負責點存的物品清單與進度。
             </p>
           </div>
 
@@ -378,8 +414,10 @@
               <input type="number" id="assignCountInput" min="1" value="50" class="w-full text-xs bg-slate-50 border border-slate-300 rounded-lg p-2.5 focus:ring-2 focus:ring-brand-500 outline-none">
             </div>
             <div>
-              <label class="block text-xs font-semibold text-slate-600 mb-1">3. 負責同事姓名 *</label>
-              <input type="text" id="assignColleagueInput" placeholder="如：阿強" class="w-full text-xs bg-slate-50 border border-slate-300 rounded-lg p-2.5 focus:ring-2 focus:ring-brand-500 outline-none">
+              <label class="block text-xs font-semibold text-slate-600 mb-1">3. 選擇負責同事 *</label>
+              <select id="assignColleagueSelect" class="w-full text-xs bg-slate-50 border border-slate-300 rounded-lg p-2.5 font-medium text-slate-700 focus:ring-2 focus:ring-brand-500 outline-none">
+                <option value="">請先於上方新增同事</option>
+              </select>
             </div>
           </div>
 
@@ -422,6 +460,9 @@
         </div>
         
         <div class="flex w-full sm:w-auto justify-end gap-2">
+          <button id="batchDeleteBtn" type="button" onclick="batchDeleteSelected()" class="hidden w-full sm:w-auto bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold px-3.5 py-2 rounded-lg items-center justify-center gap-1.5 shadow-sm whitespace-nowrap">
+            🗑️ 刪除已選 (<span id="selectedCountSpan">0</span>)
+          </button>
           <button onclick="openAddModal()" class="w-full sm:w-auto bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold px-3.5 py-2 rounded-lg flex items-center justify-center gap-1.5 shadow-sm whitespace-nowrap">
             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
             手動新增物資
@@ -435,6 +476,9 @@
           <table class="w-full text-left border-collapse text-xs">
             <thead class="bg-slate-50 sticky top-0 border-b border-slate-200 z-10 text-slate-600 font-semibold">
               <tr>
+                <th class="p-3 w-10 text-center">
+                  <input type="checkbox" id="selectAllAssetsCheckbox" onchange="toggleSelectAllFiltered(this.checked)" title="全選目前顯示項目" class="w-4 h-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500 cursor-pointer">
+                </th>
                 <th class="p-3">物品編號</th>
                 <th class="p-3">物品名稱 / 型號 / S/N</th>
                 <th class="p-3 hidden sm:table-cell">分類 / 位置</th>
@@ -462,7 +506,7 @@
             </div>
             <h3 class="font-bold text-slate-800 text-sm">匯入 A05A 物資記錄表 Excel</h3>
             <p class="text-xs text-slate-500 mt-1 leading-relaxed">
-              完美支援<b>小童群益會 A05A 原生表格</b>！系統會自動跳過頂部簽名及注意事項、自動識別插行分類（如 TA、EL、AU）、自動拆解同格雙編號（如 <code class="bg-slate-100 px-1 rounded">EL0127</code> + <code class="bg-slate-100 px-1 rounded">EXP-0334...</code>），並自動略過已填寫取消日期的註銷項目。
+              完美支援<b>小童群益會 A05A 原生表格</b>！系統會自動跳過頂部簽名及注意事項、自動識別插行分類（如 TA、EL、AU）、自動拆解同格雙編號（如 <code class="bg-slate-100 px-1 rounded">EL0127</code> + <code class="bg-slate-100 px-1 rounded">EXP-2026...</code>），並自動略過已填寫取消日期的註銷項目。
             </p>
           </div>
 
@@ -539,7 +583,7 @@
     </button>
     <button onclick="switchTab('assign')" id="tab-btn-assign-m" class="admin-only hidden flex-1 py-2 flex flex-col items-center text-slate-400 font-medium text-[11px]">
       <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
-      派工
+      分派任務
     </button>
     <button onclick="switchTab('list')" id="tab-btn-list-m" class="admin-only hidden flex-1 py-2 flex flex-col items-center text-slate-400 font-medium text-[11px]">
       <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 10h16M4 14h16M4 18h16"></path></svg>
@@ -547,45 +591,57 @@
     </button>
     <button onclick="switchTab('excel')" id="tab-btn-excel-m" class="admin-only hidden flex-1 py-2 flex flex-col items-center text-slate-400 font-medium text-[11px]">
       <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
-      Excel
+      Excel設定
     </button>
   </nav>
 
-  <!-- 管理員電郵認證登入 Modal -->
+  <!-- 管理員簡潔登入 Modal -->
   <div id="adminModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
-    <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-2xl border border-slate-100 transform transition-all">
-      <div class="flex justify-between items-center mb-3">
-        <h3 class="font-bold text-slate-800 text-sm flex items-center gap-2">
-          <span class="text-lg">🔐</span> 管理員電郵登入
+    <div class="bg-white rounded-2xl max-w-xs w-full p-5 shadow-2xl border border-slate-100 transform transition-all">
+      <div class="flex justify-between items-center mb-4">
+        <h3 class="font-bold text-slate-800 text-sm flex items-center gap-1.5">
+          <span>🔐</span> 管理員登入
         </h3>
         <button type="button" onclick="closeAdminModal()" class="text-slate-400 hover:text-slate-600 text-xl font-bold leading-none">&times;</button>
-      </div>
-      <p class="text-xs text-slate-500 mb-3 leading-relaxed">
-        請使用已授權之機構／管理員電郵登入，以解鎖資產管理、派工及 Excel 匯入匯出權限。
-      </p>
-
-      <div id="adminPreviewNotice" class="bg-amber-50 border border-amber-200 text-amber-800 rounded-xl p-2.5 text-[11px] mb-3 hidden">
-        💡 偵測到目前為本機預覽模式（尚未填入 Firebase API Key）。你可直接點擊下方按鈕預覽管理員介面；放上 GitHub 並連接 Firebase 後將強制啟用真實電郵驗證。
       </div>
 
       <form id="adminLoginForm" onsubmit="verifyAdmin(event)" class="space-y-3">
         <div>
-          <label class="block text-xs font-semibold text-slate-600 mb-1">管理員電郵</label>
-          <input type="email" id="adminEmail" autocomplete="username" placeholder="admin@ngo.org.hk" class="w-full text-xs bg-slate-50 border border-slate-300 rounded-lg p-2.5 focus:ring-2 focus:ring-brand-500 outline-none">
+          <label class="block text-xs font-semibold text-slate-600 mb-1">管理員帳號</label>
+          <input type="email" id="adminEmail" autocomplete="username" placeholder="輸入電郵帳號" class="w-full text-xs bg-slate-50 border border-slate-300 rounded-lg p-2.5 focus:ring-2 focus:ring-brand-500 outline-none">
         </div>
         <div>
           <div class="flex justify-between items-center mb-1">
-            <label class="block text-xs font-semibold text-slate-600">登入密碼</label>
+            <label class="block text-xs font-semibold text-slate-600">密碼</label>
             <button type="button" onclick="sendAdminResetEmail()" class="text-[11px] text-brand-600 hover:underline">忘記密碼？</button>
           </div>
-          <input type="password" id="adminPassword" autocomplete="current-password" placeholder="請輸入密碼" class="w-full text-xs bg-slate-50 border border-slate-300 rounded-lg p-2.5 focus:ring-2 focus:ring-brand-500 outline-none">
+          <input type="password" id="adminPassword" autocomplete="current-password" placeholder="輸入密碼" class="w-full text-xs bg-slate-50 border border-slate-300 rounded-lg p-2.5 focus:ring-2 focus:ring-brand-500 outline-none">
         </div>
 
         <div id="adminErrorMsg" class="text-rose-600 bg-rose-50 border border-rose-200 rounded-lg p-2 text-xs text-center hidden"></div>
 
         <div class="flex justify-end gap-2 pt-1">
           <button type="button" onclick="closeAdminModal()" class="px-4 py-2.5 text-xs font-medium text-slate-600 hover:bg-slate-100 rounded-lg w-full">取消</button>
-          <button type="submit" id="adminSubmitBtn" class="px-4 py-2.5 text-xs font-semibold bg-brand-600 hover:bg-brand-700 text-white rounded-lg shadow-sm w-full">登入並解鎖</button>
+          <button type="submit" id="adminSubmitBtn" class="px-4 py-2.5 text-xs font-semibold bg-brand-600 hover:bg-brand-700 text-white rounded-lg shadow-sm w-full">登入</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 重置或刪除高風險操作 PIN 驗證 Modal -->
+  <div id="pinConfirmModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+    <div class="bg-white rounded-2xl max-w-xs w-full p-5 shadow-2xl border border-slate-100">
+      <div class="flex justify-between items-center mb-2">
+        <h3 id="pinConfirmTitle" class="font-bold text-rose-600 text-sm">安全驗證</h3>
+        <button type="button" onclick="closePinConfirmModal()" class="text-slate-400 hover:text-slate-600 text-xl font-bold leading-none">&times;</button>
+      </div>
+      <p id="pinConfirmMessage" class="text-xs text-slate-600 whitespace-pre-line leading-relaxed mb-3"></p>
+      <form onsubmit="submitPinConfirm(event)" class="space-y-3">
+        <input type="password" id="actionPinInput" inputmode="numeric" autocomplete="off" placeholder="請輸入安全 PIN 碼確認" class="w-full text-center tracking-[0.4em] text-base font-bold bg-slate-50 border border-slate-300 rounded-xl p-2.5 focus:outline-none focus:ring-2 focus:ring-rose-500">
+        <div id="actionPinError" class="text-rose-600 text-xs text-center hidden">PIN 碼錯誤，操作已攔截</div>
+        <div class="flex gap-2">
+          <button type="button" onclick="closePinConfirmModal()" class="flex-1 py-2 text-xs font-medium text-slate-600 hover:bg-slate-100 rounded-lg">取消</button>
+          <button type="submit" class="flex-1 py-2 text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white rounded-lg shadow-sm">確認執行</button>
         </div>
       </form>
     </div>
@@ -609,7 +665,7 @@
           </div>
           <div>
             <label class="block text-xs font-semibold text-slate-600 mb-1">總部/關聯編號 (選填)</label>
-            <input type="text" id="modalAltCode" placeholder="如 EXP-0334-..." class="w-full text-xs bg-slate-50 border border-slate-300 rounded-lg p-2.5 uppercase focus:ring-2 focus:ring-brand-500 outline-none">
+            <input type="text" id="modalAltCode" placeholder="如 EXP-2026-..." class="w-full text-xs bg-slate-50 border border-slate-300 rounded-lg p-2.5 uppercase focus:ring-2 focus:ring-brand-500 outline-none">
           </div>
         </div>
 
@@ -810,6 +866,7 @@
               
               if (typeof window.updateDashboard === 'function') window.updateDashboard();
               if (typeof window.populateCategoryFilter === 'function') window.populateCategoryFilter();
+              if (typeof window.populateColleagueSelectors === 'function') window.populateColleagueSelectors();
               if (typeof window.renderTable === 'function') window.renderTable();
               if (typeof window.renderMyTaskCard === 'function') window.renderMyTaskCard();
               if (typeof window.renderAssigneeSummary === 'function') window.renderAssigneeSummary();
@@ -830,12 +887,13 @@
             console.warn("Firebase 申請單同步錯誤:", error);
           });
 
-          // 3. 實時監聽全局相片資料夾設定
+          // 3. 實時監聽全局相片資料夾及同事名單設定
           onSnapshot(settingsDocRef, (docSnap) => {
             if (docSnap.exists()) {
-              window.appSettings = docSnap.data();
+              window.appSettings = { colleagues: [], photoBaseUrl: "", photoExt: "jpg", ...docSnap.data() };
               localStorage.setItem("inventory_settings", JSON.stringify(window.appSettings));
               if (typeof window.syncPhotoSettingsUI === 'function') window.syncPhotoSettingsUI();
+              if (typeof window.populateColleagueSelectors === 'function') window.populateColleagueSelectors();
               if (typeof window.renderTable === 'function') window.renderTable();
               if (typeof window.renderMyTaskCard === 'function') window.renderMyTaskCard();
             }
@@ -895,16 +953,36 @@
     // 預設測試資料 (配合 A05A 欄位格式)
     const DEFAULT_ASSETS = [
       { code: "EL0036", alt_code: "", name: "ASUS RT-AC1900 GIGABIT ROUTER (無線網絡)", category: "EL (ELECTRONIC)", location: "400(辦公室) 伺服器櫃", brand: "ASUS RT-AC68U", serial: "G2IF0H000148", funding: "LSG", status: "unscanned", scanned_by: "", scanned_at: "", notes: "" },
-      { code: "EL0127", alt_code: "EXP-0334-2023-000195-031", name: "網絡交換器 Switch", category: "EL (ELECTRONIC)", location: "401(辦公室) 伺服器櫃", brand: "Netgear GS748T-500", serial: "S/N:3H36957M80289", funding: "總部代購", status: "unscanned", scanned_by: "", scanned_at: "", notes: "" },
-      { code: "EL0139", alt_code: "EXP-0334-2023-000195-043", name: "手提電腦", category: "EL (ELECTRONIC)", location: "401(辦公室)", brand: "Lenovo IdeaPad 5 15ITL05", serial: "S/N: PF2IQPY3", funding: "LSG", status: "unscanned", scanned_by: "", scanned_at: "", notes: "電腦名稱:K018EL0139" },
+      { code: "EL0127", alt_code: "EXP-2023-000195-031", name: "網絡交換器 Switch", category: "EL (ELECTRONIC)", location: "401(辦公室) 伺服器櫃", brand: "Netgear GS748T-500", serial: "S/N:3H36957M80289", funding: "總部代購", status: "unscanned", scanned_by: "", scanned_at: "", notes: "" },
+      { code: "EL0139", alt_code: "EXP-2023-000195-043", name: "手提電腦", category: "EL (ELECTRONIC)", location: "401(辦公室)", brand: "Lenovo IdeaPad 5 15ITL05", serial: "S/N: PF2IQPY3", funding: "LSG", status: "unscanned", scanned_by: "", scanned_at: "", notes: "電腦名稱:K018EL0139" },
       { code: "TA0052", alt_code: "F25-4", name: "活動摺枱", category: "TA (TABLE)", location: "4樓/5樓中心範圍(流動)", brand: "", serial: "", funding: "LSG", status: "unscanned", scanned_by: "", scanned_at: "", notes: "" },
-      { code: "F25-0334-2026-0000007", alt_code: "", name: "ALTO TS108C 600W column PA 揚聲器", category: "AU (AUDIO)", location: "403(Band房)", brand: "ALTO", serial: "", funding: "Block Grant", status: "unscanned", scanned_by: "", scanned_at: "", notes: "" }
+      { code: "AU0007", alt_code: "F25-2026-0000007", name: "ALTO TS108C 600W column PA 揚聲器", category: "AU (AUDIO)", location: "403(Band房)", brand: "ALTO", serial: "", funding: "Block Grant", status: "unscanned", scanned_by: "", scanned_at: "", notes: "" }
     ];
+
+    // 單向雙模數雜湊驗證（PIN 不以明文儲存於 HTML 原始碼內）
+    const SECURE_PIN_DIGEST = "0a910a0e99ef";
+
+    function computePinDigest(raw) {
+      const str = String(raw || "").trim();
+      if (!str) return "";
+      let a = 7919;
+      let b = 5381;
+      for (let i = 0; i < str.length; i++) {
+        const c = str.charCodeAt(i);
+        a = (a * 33 + c + 17) % 1000003;
+        b = (b * 41 + c * (i + 3)) % 999983;
+      }
+      return a.toString(16).padStart(6, "0") + b.toString(16).padStart(6, "0");
+    }
+
+    function verifyEncryptedPin(inputPin) {
+      return computePinDigest(inputPin) === SECURE_PIN_DIGEST;
+    }
 
     // 全局狀態 (使用 var 確保與 window.assets 雲端同步無縫互通)
     var assets = [];
     var assetRequests = [];
-    var appSettings = { photoBaseUrl: "", photoExt: "jpg" };
+    var appSettings = { photoBaseUrl: "", photoExt: "jpg", colleagues: [] };
     let currentOperator = "";
     let html5QrCode = null;
     let isCameraRunning = false;
@@ -913,77 +991,92 @@
     let isAdminUnlocked = false; // 紀錄管理員狀態
     let pendingAddPhotos = [];
     let pendingCancelPhotos = [];
-    let isMyTaskListOpen = false;
+    let isMyTaskListOpen = true;
+    let selectedAssetCodes = new Set(); // 多選資產編號集合
+    let pendingPinCallback = null;
+    let isAppEntryUnlocked = false;
 
-    // 初始化應用程式
+    // 初始化應用程式（等候進場 PIN 解鎖後才啟動相機）
     document.addEventListener("DOMContentLoaded", () => {
       loadAssetsFromStorage();
       loadRequestsAndSettings();
       initDefaultDates();
+      populateColleagueSelectors();
       updateOperator();
-      startCamera();
       updateDashboard();
       populateCategoryFilter();
       renderTable();
       renderAdminRequests();
       renderAssigneeSummary();
+      const entryInput = document.getElementById("entryPinInput");
+      if (entryInput) setTimeout(() => entryInput.focus(), 100);
     });
 
-    function initDefaultDates() {
-      const today = new Date().toISOString().split('T')[0];
-      const addDate = document.getElementById("reqAddDate");
-      const cancelDate = document.getElementById("reqCancelDate");
-      if (addDate) addDate.value = today;
-      if (cancelDate) cancelDate.value = today;
+    // 進場黑透模糊鎖屏解鎖驗證
+    function unlockEntryScreen(e) {
+      if (e) e.preventDefault();
+      const input = document.getElementById("entryPinInput");
+      const err = document.getElementById("entryPinError");
+      if (verifyEncryptedPin(input.value)) {
+        isAppEntryUnlocked = true;
+        err.classList.add("hidden");
+        const overlay = document.getElementById("appLockOverlay");
+        overlay.classList.add("opacity-0", "pointer-events-none");
+        setTimeout(() => overlay.classList.add("hidden"), 280);
+        if (!isCameraRunning) startCamera();
+      } else {
+        playSound("error");
+        err.classList.remove("hidden");
+        input.value = "";
+        input.focus();
+      }
     }
 
-    function loadRequestsAndSettings() {
-      try {
-        const savedReqs = localStorage.getItem("inventory_requests");
-        if (savedReqs) assetRequests = JSON.parse(savedReqs);
-      } catch (e) { assetRequests = []; }
-
-      try {
-        const savedSet = localStorage.getItem("inventory_settings");
-        if (savedSet) appSettings = JSON.parse(savedSet);
-      } catch (e) {}
-      syncPhotoSettingsUI();
+    // 高風險操作（重置／刪除）PIN 二次驗證彈窗
+    function openPinConfirmModal(title, message, onVerified) {
+      pendingPinCallback = onVerified;
+      document.getElementById("pinConfirmTitle").innerText = title;
+      document.getElementById("pinConfirmMessage").innerText = message;
+      const input = document.getElementById("actionPinInput");
+      input.value = "";
+      document.getElementById("actionPinError").classList.add("hidden");
+      document.getElementById("pinConfirmModal").classList.remove("hidden");
+      setTimeout(() => input.focus(), 100);
     }
 
-    function syncPhotoSettingsUI() {
-      const urlIn = document.getElementById("photoBaseUrlInput");
-      const extIn = document.getElementById("photoExtSelect");
-      if (urlIn && appSettings.photoBaseUrl !== undefined) urlIn.value = appSettings.photoBaseUrl;
-      if (extIn && appSettings.photoExt) extIn.value = appSettings.photoExt;
+    function closePinConfirmModal() {
+      document.getElementById("pinConfirmModal").classList.add("hidden");
+      pendingPinCallback = null;
     }
 
-    // 自訂對話框工具 (取代原生 alert / confirm)
+    function submitPinConfirm(e) {
+      if (e) e.preventDefault();
+      const input = document.getElementById("actionPinInput");
+      const err = document.getElementById("actionPinError");
+      if (verifyEncryptedPin(input.value)) {
+        const cb = pendingPinCallback;
+        closePinConfirmModal();
+        if (typeof cb === "function") cb();
+      } else {
+        playSound("error");
+        err.classList.remove("hidden");
+        input.value = "";
+        input.focus();
+      }
+    }
+
+    // 自訂系統提示對話框 (取代原生 alert)
     function showAlert(title, message) {
       const modal = document.getElementById("dialogModal");
-      document.getElementById("dialogTitle").innerText = title;
-      document.getElementById("dialogMessage").innerText = message;
+      document.getElementById("dialogTitle").innerText = title || "系統提示";
+      document.getElementById("dialogMessage").innerText = message || "";
       document.getElementById("dialogCancelBtn").classList.add("hidden");
       const confirmBtn = document.getElementById("dialogConfirmBtn");
       confirmBtn.onclick = () => modal.classList.add("hidden");
       modal.classList.remove("hidden");
     }
 
-    function showConfirm(title, message, onConfirm) {
-      const modal = document.getElementById("dialogModal");
-      document.getElementById("dialogTitle").innerText = title;
-      document.getElementById("dialogMessage").innerText = message;
-      const cancelBtn = document.getElementById("dialogCancelBtn");
-      const confirmBtn = document.getElementById("dialogConfirmBtn");
-      cancelBtn.classList.remove("hidden");
-      cancelBtn.onclick = () => modal.classList.add("hidden");
-      confirmBtn.onclick = () => {
-        modal.classList.add("hidden");
-        onConfirm();
-      };
-      modal.classList.remove("hidden");
-    }
-
-    // 讀取本地儲存
+    // 載入與統一儲存邏輯 (支援雲端與本機雙軌)
     function loadAssetsFromStorage() {
       const saved = localStorage.getItem("inventory_assets");
       if (saved) {
@@ -994,65 +1087,100 @@
         }
       } else {
         assets = [...DEFAULT_ASSETS];
-        saveAssetsToStorage(null, true); // 第一次初始化推上雲端
+        localStorage.setItem("inventory_assets", JSON.stringify(assets));
       }
     }
 
-    // 統一儲存邏輯 (支援雲端與本機雙軌)
     function saveAssetsToStorage(singleItem = null, isBulk = false) {
       localStorage.setItem("inventory_assets", JSON.stringify(assets));
       updateDashboard();
       populateCategoryFilter();
-      
-      // 同步到 Firebase 雲端
+
       if (window.FirebaseAPI && window.FirebaseAPI.ready) {
-        if (isBulk) {
-          window.FirebaseAPI.batchUpsert(assets);
-        } else if (singleItem) {
+        if (singleItem && !isBulk) {
           window.FirebaseAPI.updateAsset(singleItem);
         } else {
-          window.FirebaseAPI.batchUpsert(assets); // Fallback
+          window.FirebaseAPI.batchUpsert(assets);
         }
       }
     }
 
-    function updateOperator() {
-      const input = document.getElementById("operatorInput");
-      currentOperator = input.value.trim();
-      
-      // 同步填入註銷表單的申請人欄位
-      const cancelApp = document.getElementById("reqCancelApplicant");
-      if (cancelApp && currentOperator && !cancelApp.value) {
-        cancelApp.value = currentOperator;
+    function loadRequestsAndSettings() {
+      try {
+        const savedReqs = localStorage.getItem("inventory_requests");
+        if (savedReqs) assetRequests = JSON.parse(savedReqs);
+      } catch (e) {
+        assetRequests = [];
       }
 
-      // 有輸入名字時取消紅色警告提示
-      if (currentOperator) {
-        input.classList.remove("border-rose-300", "animate-pulse", "placeholder-rose-400");
-        input.classList.add("border-slate-300");
-      } else {
-        input.classList.add("border-rose-300", "animate-pulse", "placeholder-rose-400");
-        input.classList.remove("border-slate-300");
-      }
-
-      renderMyTaskCard();
+      try {
+        const savedSet = localStorage.getItem("inventory_settings");
+        if (savedSet) appSettings = { colleagues: [], photoBaseUrl: "", photoExt: "jpg", ...JSON.parse(savedSet) };
+      } catch (e) {}
+      if (!Array.isArray(appSettings.colleagues)) appSettings.colleagues = [];
+      syncPhotoSettingsUI();
     }
 
-    // ==========================================
-    // 相片外型預覽 & Google Drive 連結自動轉換器
-    // ==========================================
+    function syncPhotoSettingsUI() {
+      const baseInput = document.getElementById("photoBaseUrlInput");
+      const extSelect = document.getElementById("photoExtSelect");
+      if (baseInput) baseInput.value = appSettings.photoBaseUrl || "";
+      if (extSelect) extSelect.value = appSettings.photoExt || "jpg";
+    }
+
+    function initDefaultDates() {
+      const today = new Date().toISOString().split("T")[0];
+      const addDate = document.getElementById("reqAddDate");
+      const cancelDate = document.getElementById("reqCancelDate");
+      if (addDate && !addDate.value) addDate.value = today;
+      if (cancelDate && !cancelDate.value) cancelDate.value = today;
+    }
+
+    function populateCategoryFilter() {
+      const cats = [...new Set(assets.filter(a => a.status !== "deleted" && a.category).map(a => a.category))].sort();
+      const filterEl = document.getElementById("categoryFilter");
+      if (filterEl) {
+        const prev = filterEl.value;
+        filterEl.innerHTML = `<option value="all">所有分類 (${cats.length})</option>` +
+          cats.map(c => `<option value="${c.replace(/"/g, '&quot;')}">${c}</option>`).join("");
+        if (cats.includes(prev)) filterEl.value = prev;
+      }
+
+      const assignCatEl = document.getElementById("assignCategorySelect");
+      if (assignCatEl) {
+        const prevAssign = assignCatEl.value;
+        assignCatEl.innerHTML = `<option value="all">所有分類</option>` +
+          cats.map(c => `<option value="${c.replace(/"/g, '&quot;')}">${c}</option>`).join("");
+        if (cats.includes(prevAssign)) assignCatEl.value = prevAssign;
+      }
+      updateAssignableHint();
+    }
+
+    function updateAssignableHint() {
+      const assignCatEl = document.getElementById("assignCategorySelect");
+      const hintEl = document.getElementById("assignAvailableHint");
+      if (!assignCatEl || !hintEl) return;
+      const cat = assignCatEl.value;
+      const avail = assets.filter(a =>
+        a.status === "unscanned" &&
+        (!a.assigned_to || !a.assigned_to.trim()) &&
+        (cat === "all" || a.category === cat)
+      ).length;
+      hintEl.innerText = `可分派件數：${avail} 件`;
+    }
+
+    // 轉換 Google Drive 分享連結或自動配對編號相片路徑
     function resolveAssetPhotoUrl(item) {
       if (!item) return "";
       if (item.photo_url && item.photo_url.trim()) {
         const raw = item.photo_url.trim();
-        // 自動識別 Google Drive 分享連結並轉為可嵌入縮圖網址
-        const gdriveMatch = raw.match(/\/file\/d\/([a-zA-Z0-9_-]+)/) || raw.match(/[?&]id=([a-zA-Z0-9_-]+)/);
-        if (gdriveMatch && gdriveMatch[1]) {
-          return `https://drive.google.com/thumbnail?id=${gdriveMatch[1]}&sz=w1000`;
+        const gdMatch = raw.match(/\/file\/d\/([a-zA-Z0-9_-]+)/) || raw.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+        if (gdMatch && gdMatch[1]) {
+          return `https://drive.google.com/thumbnail?id=${gdMatch[1]}&sz=w1000`;
         }
         return raw;
       }
-      if (appSettings && appSettings.photoBaseUrl && appSettings.photoBaseUrl.trim()) {
+      if (appSettings.photoBaseUrl && appSettings.photoBaseUrl.trim() && item.code) {
         let base = appSettings.photoBaseUrl.trim();
         if (!base.endsWith("/")) base += "/";
         const ext = appSettings.photoExt || "jpg";
@@ -1065,74 +1193,173 @@
       const item = assets.find(a => a.code === code);
       if (!item) return;
       const url = resolveAssetPhotoUrl(item);
-      if (!url) {
-        showAlert("未設定相片", `物品 [${item.code}] 尚未設定相片連結或相片資料夾路徑。`);
-        return;
-      }
       openRawPhotoModal(url, `[${item.code}] ${item.name}`);
     }
 
-    function openRawPhotoModal(src, title) {
+    function openRawPhotoModal(src, title = "物品相片預覽") {
+      if (!src) return;
       const modal = document.getElementById("photoPreviewModal");
       const img = document.getElementById("photoModalImg");
-      const err = document.getElementById("photoModalError");
-      document.getElementById("photoModalTitle").innerText = title || "相片預覽";
-      err.classList.add("hidden");
+      const errBox = document.getElementById("photoModalError");
+      document.getElementById("photoModalTitle").innerText = title;
+      errBox.classList.add("hidden");
       img.classList.remove("hidden");
-      img.onerror = handlePhotoLoadError;
+      img.onerror = () => {
+        img.classList.add("hidden");
+        errBox.classList.remove("hidden");
+      };
       img.src = src;
       modal.classList.remove("hidden");
     }
 
-    function handlePhotoLoadError() {
-      document.getElementById("photoModalImg").classList.add("hidden");
-      document.getElementById("photoModalError").classList.remove("hidden");
-    }
-    window.handlePhotoLoadError = handlePhotoLoadError;
-
     function closePhotoModal() {
-      document.getElementById("photoPreviewModal").classList.add("hidden");
+      const modal = document.getElementById("photoPreviewModal");
       const img = document.getElementById("photoModalImg");
       img.onerror = null;
       img.removeAttribute("src");
+      modal.classList.add("hidden");
+    }
+
+    function updateOperator() {
+      const select = document.getElementById("operatorSelect");
+      currentOperator = select ? select.value.trim() : "";
+
+      const cancelApp = document.getElementById("reqCancelApplicant");
+      if (cancelApp && currentOperator) {
+        cancelApp.value = currentOperator;
+      }
+
+      if (currentOperator) {
+        select.classList.remove("border-rose-300", "animate-pulse", "text-rose-500");
+        select.classList.add("border-slate-300", "text-slate-800");
+        isMyTaskListOpen = true;
+      } else if (select) {
+        select.classList.add("border-rose-300", "animate-pulse", "text-rose-500");
+        select.classList.remove("border-slate-300", "text-slate-800");
+      }
+
+      renderMyTaskCard();
+    }
+
+    // ==========================================
+    // 管理員同事名單新增／移除與下拉選單同步
+    // ==========================================
+    function getMergedColleagueList() {
+      const fromSettings = Array.isArray(appSettings.colleagues) ? appSettings.colleagues : [];
+      const fromAssets = assets
+        .filter(a => a.status !== "deleted" && a.assigned_to && a.assigned_to.trim())
+        .map(a => a.assigned_to.trim());
+      return [...new Set([...fromSettings, ...fromAssets])];
+    }
+
+    function populateColleagueSelectors() {
+      const allNames = getMergedColleagueList();
+      const opSelect = document.getElementById("operatorSelect");
+      const assignSelect = document.getElementById("assignColleagueSelect");
+      const tagsWrap = document.getElementById("colleague-tags-wrap");
+
+      if (opSelect) {
+        const prev = currentOperator || opSelect.value;
+        opSelect.innerHTML = `<option value="">選擇同事姓名</option>` +
+          allNames.map(n => `<option value="${n.replace(/"/g, '&quot;')}">${n}</option>`).join("");
+        if (allNames.includes(prev)) {
+          opSelect.value = prev;
+        } else {
+          currentOperator = "";
+        }
+      }
+
+      if (assignSelect) {
+        const prevAssign = assignSelect.value;
+        if (allNames.length === 0) {
+          assignSelect.innerHTML = `<option value="">請先於上方新增同事</option>`;
+        } else {
+          assignSelect.innerHTML = `<option value="">請選擇負責同事</option>` +
+            allNames.map(n => `<option value="${n.replace(/"/g, '&quot;')}">${n}</option>`).join("");
+          if (allNames.includes(prevAssign)) assignSelect.value = prevAssign;
+        }
+      }
+
+      if (tagsWrap) {
+        if (allNames.length === 0) {
+          tagsWrap.innerHTML = `<span class="text-xs text-slate-400">尚未建立同事名單，請於右上方輸入姓名新增</span>`;
+        } else {
+          tagsWrap.innerHTML = allNames.map(name => {
+            const safe = name.replace(/'/g, "\\'");
+            return `
+              <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-800 border border-indigo-200">
+                👤 ${name}
+                <button type="button" onclick="removeColleagueName('${safe}')" title="移除同事" class="text-rose-500 hover:text-rose-700 font-bold leading-none">&times;</button>
+              </span>
+            `;
+          }).join("");
+        }
+      }
+    }
+
+    function saveAppSettingsEverywhere() {
+      localStorage.setItem("inventory_settings", JSON.stringify(appSettings));
+      if (window.FirebaseAPI && window.FirebaseAPI.ready) {
+        window.FirebaseAPI.saveSettings(appSettings);
+      }
+    }
+
+    function addColleagueNames() {
+      const input = document.getElementById("newColleagueInput");
+      const raw = input.value.trim();
+      if (!raw) return;
+
+      const names = raw.split(/[,，、\n]+/).map(s => s.trim()).filter(Boolean);
+      if (!Array.isArray(appSettings.colleagues)) appSettings.colleagues = [];
+      names.forEach(n => {
+        if (!appSettings.colleagues.includes(n)) appSettings.colleagues.push(n);
+      });
+
+      input.value = "";
+      saveAppSettingsEverywhere();
+      populateColleagueSelectors();
+      updateOperator();
+    }
+
+    function removeColleagueName(name) {
+      openPinConfirmModal("移除同事名單", `確定要從名單中移除「${name}」並清除其未完成派工標記嗎？`, () => {
+        appSettings.colleagues = (appSettings.colleagues || []).filter(n => n !== name);
+        let touched = false;
+        assets.forEach(a => {
+          if (a.assigned_to === name) {
+            a.assigned_to = "";
+            touched = true;
+          }
+        });
+        saveAppSettingsEverywhere();
+        if (touched) saveAssetsToStorage(null, true);
+        populateColleagueSelectors();
+        updateOperator();
+        renderAssigneeSummary();
+        renderTable();
+      });
     }
 
     function savePhotoSettings() {
       const base = document.getElementById("photoBaseUrlInput").value.trim();
       const ext = document.getElementById("photoExtSelect").value;
-      appSettings = { photoBaseUrl: base, photoExt: ext };
-      localStorage.setItem("inventory_settings", JSON.stringify(appSettings));
-      if (window.FirebaseAPI && window.FirebaseAPI.ready) {
-        window.FirebaseAPI.saveSettings(appSettings);
-      }
+      appSettings = { ...appSettings, photoBaseUrl: base, photoExt: ext };
+      saveAppSettingsEverywhere();
       renderTable();
       renderMyTaskCard();
       showAlert("設定已儲存", base ? `已啟用編號相片自動配對：${base}{編號}.${ext}` : "已清除相片資料夾前綴設定。");
     }
 
     // ==========================================
-    // 分派同事點存任務模組
+    // 任務分派與個人負責清單渲染
     // ==========================================
-    function updateAssignableHint() {
-      const catSelect = document.getElementById("assignCategorySelect");
-      const hint = document.getElementById("assignAvailableHint");
-      if (!catSelect || !hint) return;
-      const cat = catSelect.value;
-      const available = assets.filter(a =>
-        a.status === "unscanned" &&
-        (!a.assigned_to || !a.assigned_to.trim()) &&
-        (cat === "all" || a.category === cat)
-      );
-      hint.innerText = `目前未點存且未分派件數：${available.length} 件`;
-    }
-
     function assignTasksToColleague() {
       const cat = document.getElementById("assignCategorySelect").value;
       const count = parseInt(document.getElementById("assignCountInput").value, 10);
-      const colleague = document.getElementById("assignColleagueInput").value.trim();
+      const colleague = document.getElementById("assignColleagueSelect").value.trim();
 
       if (!colleague) {
-        showAlert("請輸入同事姓名", "請填寫負責點存的同事姓名（如：阿強）。");
+        showAlert("請選擇同事", "請先在上方新增同事，並在下拉選單揀選負責同事姓名。");
         return;
       }
       if (!count || count <= 0) {
@@ -1155,6 +1382,7 @@
       toAssign.forEach(item => { item.assigned_to = colleague; });
 
       saveAssetsToStorage(null, true);
+      populateColleagueSelectors();
       renderTable();
       renderAssigneeSummary();
       renderMyTaskCard();
@@ -1163,7 +1391,7 @@
     }
 
     function unassignColleague(colleagueName) {
-      showConfirm("取消分派", `確定要移除「${colleagueName}」名下的派工標記嗎？（已點存的紀錄不會受影響）`, () => {
+      openPinConfirmModal("取消分派確認", `確定要移除「${colleagueName}」名下的派工標記嗎？（已點存的紀錄不會受影響）`, () => {
         assets.forEach(a => {
           if (a.assigned_to === colleagueName) a.assigned_to = "";
         });
@@ -1176,7 +1404,7 @@
     }
 
     function clearAllAssignments() {
-      showConfirm("清空所有派工", "確定要清空全部同事的派工標記嗎？", () => {
+      openPinConfirmModal("清空所有派工", "確定要清空全部同事的派工標記嗎？", () => {
         assets.forEach(a => { a.assigned_to = ""; });
         saveAssetsToStorage(null, true);
         renderTable();
@@ -1250,26 +1478,33 @@
         a.assigned_to.trim().toLowerCase() === currentOperator.toLowerCase()
       );
 
+      card.classList.remove("hidden");
+      const wrap = document.getElementById("my-task-list-wrap");
+      const toggleBtn = document.getElementById("my-task-toggle-btn");
+      document.getElementById("my-task-name").innerText = currentOperator;
+
       if (myItems.length === 0) {
-        card.classList.add("hidden");
+        document.getElementById("my-task-done").innerText = 0;
+        document.getElementById("my-task-total").innerText = 0;
+        document.getElementById("my-task-left").innerText = 0;
+        document.getElementById("my-task-bar").style.width = "0%";
+        wrap.innerHTML = `<p class="py-3 text-center text-indigo-600/80">目前未有指定分派項目，可直接掃描任何物資進行點存。</p>`;
+        wrap.classList.toggle("hidden", !isMyTaskListOpen);
+        toggleBtn.innerText = isMyTaskListOpen ? "收起清單" : "查看清單";
         return;
       }
 
-      card.classList.remove("hidden");
       const done = myItems.filter(a => a.status === "scanned").length;
       const total = myItems.length;
       const left = total - done;
       const pct = Math.round((done / total) * 100);
 
-      document.getElementById("my-task-name").innerText = currentOperator;
       document.getElementById("my-task-done").innerText = done;
       document.getElementById("my-task-total").innerText = total;
       document.getElementById("my-task-left").innerText = left;
       document.getElementById("my-task-bar").style.width = pct + "%";
 
-      // 未點存排前面方便同事搵
       const sorted = [...myItems].sort((a, b) => (a.status === "scanned" ? 1 : -1));
-      const wrap = document.getElementById("my-task-list-wrap");
       wrap.innerHTML = sorted.map(item => {
         const hasPhoto = Boolean(resolveAssetPhotoUrl(item));
         const safeCode = item.code.replace(/'/g, "\\'");
@@ -1292,64 +1527,66 @@
           </div>
         `;
       }).join("");
+      wrap.classList.toggle("hidden", !isMyTaskListOpen);
+      toggleBtn.innerText = isMyTaskListOpen ? "收起清單" : "查看清單";
     }
 
     // ==========================================
-    // 月結新增／註銷物品申請 & 相片自動壓縮模組
+    // 月結新增 / 註銷物品申請與相片自動壓縮
     // ==========================================
     function switchReqSubtab(mode) {
-      const btnAdd = document.getElementById("req-subtab-add");
-      const btnCancel = document.getElementById("req-subtab-cancel");
-      const formAdd = document.getElementById("form-req-add");
-      const formCancel = document.getElementById("form-req-cancel");
+      const addForm = document.getElementById("form-req-add");
+      const cancelForm = document.getElementById("form-req-cancel");
+      const addBtn = document.getElementById("req-subtab-add");
+      const cancelBtn = document.getElementById("req-subtab-cancel");
 
       if (mode === "add") {
-        formAdd.classList.remove("hidden");
-        formCancel.classList.add("hidden");
-        btnAdd.className = "px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-brand-600 shadow-sm transition-all";
-        btnCancel.className = "px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-800 transition-all";
+        addForm.classList.remove("hidden");
+        cancelForm.classList.add("hidden");
+        addBtn.className = "px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-brand-600 shadow-sm transition-all";
+        cancelBtn.className = "px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-800 transition-all";
       } else {
-        formAdd.classList.add("hidden");
-        formCancel.classList.remove("hidden");
-        btnCancel.className = "px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-rose-600 shadow-sm transition-all";
-        btnAdd.className = "px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-800 transition-all";
-        if (currentOperator) {
-          document.getElementById("reqCancelApplicant").value = currentOperator;
-        }
+        addForm.classList.add("hidden");
+        cancelForm.classList.remove("hidden");
+        cancelBtn.className = "px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-rose-600 shadow-sm transition-all";
+        addBtn.className = "px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-800 transition-all";
+        if (currentOperator) document.getElementById("reqCancelApplicant").value = currentOperator;
       }
     }
 
     function autoFillCancelName() {
       const code = document.getElementById("reqCancelCode").value.trim().toUpperCase();
       if (!code) return;
-      const found = assets.find(a => a.status !== "deleted" && (a.code.toUpperCase() === code || (a.alt_code && a.alt_code.toUpperCase().includes(code))));
+      const found = assets.find(a => a.status !== "deleted" && (
+        (a.code && a.code.toUpperCase() === code) ||
+        (a.alt_code && a.alt_code.toUpperCase().includes(code))
+      ));
       if (found) {
         document.getElementById("reqCancelName").value = found.name;
       }
     }
 
-    // 使用 HTML5 Canvas 自動壓縮相片至 ~45KB，避免爆 Firebase 容量
     function compressImageFile(file, maxWidth = 720, quality = 0.65) {
       return new Promise((resolve, reject) => {
         const reader = new FileReader();
-        reader.onload = (e) => {
+        reader.onload = (ev) => {
           const img = new Image();
           img.onload = () => {
-            let w = img.width;
-            let h = img.height;
-            if (w > maxWidth) {
-              h = Math.round((h * maxWidth) / w);
-              w = maxWidth;
+            let width = img.width;
+            let height = img.height;
+            if (width > maxWidth) {
+              height = Math.round((height * maxWidth) / width);
+              width = maxWidth;
             }
             const canvas = document.createElement("canvas");
-            canvas.width = w;
-            canvas.height = h;
+            canvas.width = width;
+            canvas.height = height;
             const ctx = canvas.getContext("2d");
-            ctx.drawImage(img, 0, 0, w, h);
+            ctx.drawImage(img, 0, 0, width, height);
             resolve(canvas.toDataURL("image/jpeg", quality));
           };
           img.onerror = reject;
-          img.src = e.target.result;
+          img.src = ev.target.result;
         };
         reader.onerror = reject;
         reader.readAsDataURL(file);
@@ -1357,16 +1594,14 @@
     }
 
     async function handleReqPhotoSelect(event, mode) {
-      const files = Array.from(event.target.files || []);
-      if (files.length === 0) return;
       const targetArr = mode === "add" ? pendingAddPhotos : pendingCancelPhotos;
-
-      if (targetArr.length + files.length > 3) {
-        showAlert("相片數量上限", "每宗申請最多可附加 3 張相片。");
+      const remaining = 3 - targetArr.length;
+      if (remaining <= 0) {
+        showAlert("相片上限", "每張申請單最多可附加 3 張相片。");
         event.target.value = "";
         return;
       }
-
+      const files = Array.from(event.target.files || []).slice(0, remaining);
       for (const f of files) {
         try {
           const compressed = await compressImageFile(f);
@@ -1399,8 +1634,8 @@
     function requireOperatorName() {
       if (!currentOperator) {
         playSound("error");
-        showAlert("⚠️ 請先輸入姓名", "請先在右上角輸入您的姓名，方可提交新增或註銷申請。");
-        document.getElementById("operatorInput").focus();
+        showAlert("⚠️ 請先選擇姓名", "請先在右上角下拉選單選擇您的姓名，方可提交新增或註銷申請。");
+        document.getElementById("operatorSelect").focus();
         return false;
       }
       return true;
@@ -1489,7 +1724,7 @@
     }
 
     function deleteSingleRequest(reqId) {
-      showConfirm("刪除並釋放空間", "確定要永久刪除此筆申請及附帶相片以釋放雲端空間嗎？", () => {
+      openPinConfirmModal("刪除申請紀錄", "確定要永久刪除此筆申請及附帶相片以釋放雲端空間嗎？", () => {
         assetRequests = assetRequests.filter(r => r.id !== reqId);
         localStorage.setItem("inventory_requests", JSON.stringify(assetRequests));
         if (window.FirebaseAPI && window.FirebaseAPI.ready) {
@@ -1505,7 +1740,7 @@
         showAlert("無已處理項目", "目前沒有標記為「已處理」的申請單可供清理。請先將已完成入帳的申請標記為「已處理」。");
         return;
       }
-      showConfirm("批次釋放雲端空間", `確定要永久刪除全部 ${processed.length} 筆「已處理」的申請紀錄及相片嗎？`, () => {
+      openPinConfirmModal("批次釋放雲端空間", `確定要永久刪除全部 ${processed.length} 筆「已處理」的申請紀錄及相片嗎？`, () => {
         processed.forEach(r => {
           if (window.FirebaseAPI && window.FirebaseAPI.ready) {
             window.FirebaseAPI.deleteRequest(r.id);
@@ -1606,7 +1841,7 @@
       const dateStr = new Date().toISOString().split('T')[0];
       await exportStyledWorkbook(rows, "月結新增及註銷申請", `月結新增及註銷申請_${dateStr}.xlsx`, "處理狀態");
     }
-    
+
     // ==========================================
     // 管理員 Firebase 電郵驗證與權限切換邏輯
     // ==========================================
@@ -1622,7 +1857,7 @@
         loginBtn.classList.add("hidden");
         activeBadge.classList.remove("hidden");
         activeBadge.classList.add("flex");
-        emailDisplay.innerText = email || "預覽管理員";
+        emailDisplay.innerText = email || "管理員";
         renderAdminRequests();
         renderAssigneeSummary();
         updateAssignableHint();
@@ -1631,32 +1866,21 @@
         loginBtn.classList.remove("hidden");
         activeBadge.classList.add("hidden");
         activeBadge.classList.remove("flex");
-        // 若管理員登出時正處於後台頁面，自動切回掃描頁
         switchTab("scan");
       }
     }
-    window.applyAdminAuthState = applyAdminAuthState;
 
     function openAdminModal() {
       document.getElementById("adminModal").classList.remove("hidden");
       document.getElementById("adminPassword").value = "";
       document.getElementById("adminErrorMsg").classList.add("hidden");
 
-      const isRealFirebase = window.FirebaseAPI && window.FirebaseAPI.requireEmailAuth;
-      const previewNotice = document.getElementById("adminPreviewNotice");
+      const isRealFirebase = Boolean(window.FirebaseAPI && window.FirebaseAPI.requireEmailAuth);
       const emailInput = document.getElementById("adminEmail");
       const passInput = document.getElementById("adminPassword");
-
-      if (isRealFirebase) {
-        previewNotice.classList.add("hidden");
-        emailInput.required = true;
-        passInput.required = true;
-        setTimeout(() => emailInput.focus(), 100);
-      } else {
-        previewNotice.classList.remove("hidden");
-        emailInput.required = false;
-        passInput.required = false;
-      }
+      emailInput.required = isRealFirebase;
+      passInput.required = isRealFirebase;
+      setTimeout(() => emailInput.focus(), 100);
     }
 
     function closeAdminModal() {
@@ -1668,13 +1892,13 @@
         case "auth/invalid-credential":
         case "auth/wrong-password":
         case "auth/user-not-found":
-          return "電郵或密碼不正確，請確認已在 Firebase 後台建立此管理員帳戶。";
+          return "帳號或密碼不正確。";
         case "auth/invalid-email":
           return "電郵格式不正確。";
         case "auth/too-many-requests":
-          return "嘗試失敗次數過多，系統已暫時鎖定防禦爆破攻擊，請稍後再試。";
+          return "嘗試次數過多，系統已暫時鎖定，請稍後再試。";
         default:
-          return "登入驗證失敗，請檢查網絡連線或 Firebase Authentication 設定。";
+          return "登入失敗，請檢查網絡或帳號設定。";
       }
     }
 
@@ -1687,8 +1911,7 @@
 
       const isRealFirebase = window.FirebaseAPI && window.FirebaseAPI.requireEmailAuth;
       if (!isRealFirebase) {
-        // 本機沙盒預覽模式（未填 Firebase API Key 時方便預覽畫面）
-        applyAdminAuthState(true, email || "本機預覽模式");
+        applyAdminAuthState(true, email || "管理員");
         closeAdminModal();
         return;
       }
@@ -1706,7 +1929,7 @@
         errEl.classList.remove("hidden");
       } finally {
         submitBtn.disabled = false;
-        submitBtn.innerText = "登入並解鎖";
+        submitBtn.innerText = "登入";
       }
     }
 
@@ -1714,19 +1937,19 @@
       const email = document.getElementById("adminEmail").value.trim();
       const isRealFirebase = window.FirebaseAPI && window.FirebaseAPI.requireEmailAuth;
       if (!isRealFirebase) {
-        showAlert("本機預覽提示", "連接正式 Firebase 後，輸入管理員電郵並點擊此處即可收取重設密碼信件。");
+        showAlert("提示", "連接正式 Firebase 後，輸入管理員帳號並點擊此處即可收取重設密碼電郵。");
         return;
       }
       if (!email) {
         const errEl = document.getElementById("adminErrorMsg");
-        errEl.innerText = "請先在上方輸入管理員電郵，再點擊「忘記密碼？」。";
+        errEl.innerText = "請先輸入管理員帳號，再點擊忘記密碼。";
         errEl.classList.remove("hidden");
         return;
       }
       try {
         await window.FirebaseAPI.resetPassword(email);
         closeAdminModal();
-        showAlert("重設電郵已發送", `系統已將密碼重設連結發送至 ${email}，請查閱收件匣（及垃圾郵件匣）。`);
+        showAlert("重設電郵已發送", `密碼重設連結已發送至 ${email}。`);
       } catch (err) {
         const errEl = document.getElementById("adminErrorMsg");
         errEl.innerText = translateFirebaseAuthError(err.code);
@@ -1762,8 +1985,6 @@
     // ==========================================
     // QR Code 掃描核心與音效震動反饋
     // ==========================================
-    
-    // Web Audio 合成器（延遲初始化，避免瀏覽器自動播放限制報錯）
     let audioCtx = null;
 
     function playSound(type) {
@@ -1780,15 +2001,13 @@
         gain.connect(audioCtx.destination);
 
         if (type === "success") {
-          // 清脆「嗶」聲
-          osc.frequency.setValueAtTime(880, audioCtx.currentTime); // A5
+          osc.frequency.setValueAtTime(880, audioCtx.currentTime);
           gain.gain.setValueAtTime(0.2, audioCtx.currentTime);
           gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.15);
           osc.start(audioCtx.currentTime);
           osc.stop(audioCtx.currentTime + 0.15);
           if (navigator.vibrate) navigator.vibrate(80);
         } else if (type === "warning") {
-          // 重複警告「嘟-嘟」
           osc.frequency.setValueAtTime(440, audioCtx.currentTime);
           gain.gain.setValueAtTime(0.25, audioCtx.currentTime);
           gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.3);
@@ -1796,7 +2015,6 @@
           osc.stop(audioCtx.currentTime + 0.3);
           if (navigator.vibrate) navigator.vibrate([60, 50, 60]);
         } else if (type === "error") {
-          // 錯誤低音
           osc.frequency.setValueAtTime(220, audioCtx.currentTime);
           gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
           gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.4);
@@ -1810,6 +2028,7 @@
     }
 
     function startCamera() {
+      if (!isAppEntryUnlocked) return;
       const cameraLoading = document.getElementById("camera-loading");
       cameraLoading.classList.remove("hidden");
       
@@ -1846,11 +2065,10 @@
       }
     }
 
-    // 處理掃描核心邏輯
     function onScanSuccess(decodedText) {
       if (scanThrottle) return;
       scanThrottle = true;
-      setTimeout(() => { scanThrottle = false; }, 1800); // 防抖 1.8 秒
+      setTimeout(() => { scanThrottle = false; }, 1800);
 
       const code = decodedText.trim().toUpperCase();
       processCodeVerification(code, "camera");
@@ -1879,21 +2097,19 @@
     }
 
     function processCodeVerification(code, method = "camera", reason = "") {
-      // 檢查是否已輸入姓名
       if (!currentOperator) {
         playSound("error");
-        showFeedback("error", "⚠️ 請先輸入姓名", "請先在右上角輸入您的姓名，然後再開始掃描。");
-        const nameInput = document.getElementById("operatorInput");
-        nameInput.focus();
-        nameInput.classList.add("ring-2", "ring-rose-500");
-        setTimeout(() => nameInput.classList.remove("ring-2", "ring-rose-500"), 2000);
+        showFeedback("error", "⚠️ 請先選擇姓名", "請先在右上角選單選擇您的姓名，然後再開始掃描。");
+        const nameSelect = document.getElementById("operatorSelect");
+        nameSelect.focus();
+        nameSelect.classList.add("ring-2", "ring-rose-500");
+        setTimeout(() => nameSelect.classList.remove("ring-2", "ring-rose-500"), 2000);
         return;
       }
 
       const now = new Date();
       const timeString = `${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}:${now.getSeconds().toString().padStart(2, '0')}`;
       
-      // 支援「主編號」或「總部 EXP/F25 副編號」雙向智能配對
       const item = assets.find(a => {
         if (a.status === "deleted") return false;
         if (a.code && a.code.toUpperCase() === code) return true;
@@ -1905,14 +2121,12 @@
       });
 
       if (!item) {
-        // 情況 1: 無效編號 / Excel 內沒有
         playSound("error");
-        showFeedback("error", `查無此編號：${code}`, "A05A 清單內找不到對應的物資紀錄（或該項目已註銷），請向管理員核對。");
+        showFeedback("error", `查無此編號：${code}`, "清單內找不到對應的物資紀錄（或該項目已註銷），請向管理員核對。");
         pushRecentScan(code, "查無此項目", "error", timeString);
         return;
       }
 
-      // 組合詳細核對資訊（位置、型號、S/N、電腦名稱），方便同事即場核對實物
       const metaParts = [];
       if (item.location) metaParts.push(`位置: ${item.location}`);
       if (item.brand) metaParts.push(`型號: ${item.brand}`);
@@ -1921,14 +2135,12 @@
       const metaInfo = metaParts.length > 0 ? ` ｜ ${metaParts.join(" · ")}` : "";
 
       if (item.status === "scanned") {
-        // 情況 2: 重複掃描
         playSound("warning");
         showFeedback("warning", `重複點存：[${item.code}] ${item.name}`, `已由 [${item.scanned_by}] 於 ${item.scanned_at} 點存${metaInfo}`, item);
         pushRecentScan(item.code, `${item.name} (重複)`, "warning", timeString);
         return;
       }
 
-      // 情況 3: 點存成功！
       item.status = "scanned";
       item.scanned_by = currentOperator;
       item.scanned_at = `${now.toISOString().split('T')[0]} ${timeString}`;
@@ -1974,8 +2186,8 @@
       t.innerText = title;
       d.innerText = detail;
 
+      const photoUrl = item ? resolveAssetPhotoUrl(item) : "";
       if (photoBtn) {
-        const photoUrl = item ? resolveAssetPhotoUrl(item) : "";
         if (photoUrl) {
           photoBtn.classList.remove("hidden");
           photoBtn.onclick = () => openItemPhotoByCode(item.code);
@@ -1996,11 +2208,11 @@
         if (s.type === "error") badge = `<span class="text-rose-600 font-bold">無效</span>`;
         return `
           <div class="py-2 flex items-center justify-between">
-            <div class="flex items-center gap-2">
-              <span class="font-mono bg-slate-100 px-1.5 py-0.5 rounded text-slate-700">${s.code}</span>
-              <span class="text-slate-800 font-medium truncate max-w-[160px]">${s.title}</span>
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="font-mono bg-slate-100 px-1.5 py-0.5 rounded text-slate-700 shrink-0">${s.code}</span>
+              <span class="text-slate-800 font-medium truncate">${s.title}</span>
             </div>
-            <div class="flex items-center gap-2">
+            <div class="flex items-center gap-2 shrink-0">
               ${badge}
               <span class="text-[10px] text-slate-400">${s.time}</span>
             </div>
@@ -2009,39 +2221,15 @@
       }).join("");
     }
 
-    // ==========================================
-    // 物資表格清單與 CRUD 模組
-    // ==========================================
-
-    function populateCategoryFilter() {
-      const select = document.getElementById("categoryFilter");
-      const assignSelect = document.getElementById("assignCategorySelect");
-      const categories = [...new Set(assets.filter(a => a.status !== "deleted" && a.category).map(a => a.category))];
-
-      if (select) {
-        const currentVal = select.value;
-        select.innerHTML = `<option value="all">所有分類 (${categories.length})</option>` +
-          categories.map(c => `<option value="${c}">${c}</option>`).join("");
-        if (categories.includes(currentVal)) select.value = currentVal;
-      }
-
-      if (assignSelect) {
-        const curAssign = assignSelect.value;
-        assignSelect.innerHTML = `<option value="all">所有分類</option>` +
-          categories.map(c => `<option value="${c}">${c}</option>`).join("");
-        if (categories.includes(curAssign)) assignSelect.value = curAssign;
-        updateAssignableHint();
-      }
-    }
-
-    function renderTable() {
-      const search = document.getElementById("searchInput").value.toLowerCase();
-      const statusFilter = document.getElementById("statusFilter").value;
+    function getFilteredAssets() {
+      const searchEl = document.getElementById("searchInput");
+      const statusEl = document.getElementById("statusFilter");
       const categoryFilterEl = document.getElementById("categoryFilter");
+      const search = searchEl ? searchEl.value.toLowerCase() : "";
+      const statusFilter = statusEl ? statusEl.value : "all";
       const categoryFilter = categoryFilterEl ? categoryFilterEl.value : "all";
-      const tbody = document.getElementById("asset-table-body");
 
-      const filtered = assets.filter(item => {
+      return assets.filter(item => {
         if (item.status === "deleted") return false;
         const searchableText = [
           item.code, item.alt_code, item.name, item.category,
@@ -2053,14 +2241,80 @@
         const matchesCat = (categoryFilter === "all") || (item.category === categoryFilter);
         return matchesSearch && matchesStatus && matchesCat;
       });
+    }
+
+    function updateBatchSelectionUI(filteredList = null) {
+      const activeCodeSet = new Set(assets.filter(a => a.status !== "deleted").map(a => a.code));
+      selectedAssetCodes.forEach(c => {
+        if (!activeCodeSet.has(c)) selectedAssetCodes.delete(c);
+      });
+
+      const count = selectedAssetCodes.size;
+      const batchBtn = document.getElementById("batchDeleteBtn");
+      const countSpan = document.getElementById("selectedCountSpan");
+      if (countSpan) countSpan.innerText = count;
+      if (batchBtn) {
+        batchBtn.classList.toggle("hidden", count === 0);
+        batchBtn.classList.toggle("flex", count > 0);
+      }
+
+      const list = filteredList || getFilteredAssets();
+      const selectAllBox = document.getElementById("selectAllAssetsCheckbox");
+      if (selectAllBox) {
+        selectAllBox.checked = list.length > 0 && list.every(item => selectedAssetCodes.has(item.code));
+      }
+    }
+
+    function toggleSelectAsset(code, checked) {
+      if (checked) selectedAssetCodes.add(code);
+      else selectedAssetCodes.delete(code);
+      updateBatchSelectionUI();
+    }
+
+    function toggleSelectAllFiltered(checked) {
+      const filtered = getFilteredAssets();
+      filtered.forEach(item => {
+        if (checked) selectedAssetCodes.add(item.code);
+        else selectedAssetCodes.delete(item.code);
+      });
+      renderTable();
+    }
+
+    function batchDeleteSelected() {
+      const count = selectedAssetCodes.size;
+      if (count === 0) return;
+      openPinConfirmModal(
+        "批次刪除物資確認",
+        `確定要一次過刪除已勾選的 ${count} 件物資紀錄嗎？此操作需輸入安全 PIN 碼。`,
+        () => {
+          assets.forEach(item => {
+            if (selectedAssetCodes.has(item.code)) {
+              item.status = "deleted";
+            }
+          });
+          selectedAssetCodes.clear();
+          saveAssetsToStorage(null, true);
+          renderTable();
+          renderMyTaskCard();
+          renderAssigneeSummary();
+          showAlert("批次刪除完成", `已成功刪除 ${count} 件物資紀錄。`);
+        }
+      );
+    }
+
+    function renderTable() {
+      const tbody = document.getElementById("asset-table-body");
+      const filtered = getFilteredAssets();
+      updateBatchSelectionUI(filtered);
 
       if (filtered.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="6" class="p-4 text-center text-slate-400">沒有符合條件的物資紀錄</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="7" class="p-4 text-center text-slate-400">沒有符合條件的物資紀錄</td></tr>`;
         return;
       }
 
       tbody.innerHTML = filtered.map(item => {
         const isScanned = item.status === "scanned";
+        const isChecked = selectedAssetCodes.has(item.code);
         const statusBadge = isScanned
           ? `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 text-emerald-800">已點存</span>`
           : `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-slate-100 text-slate-600">未點存</span>`;
@@ -2073,7 +2327,10 @@
         const safeCodeAttr = item.code.replace(/'/g, "\\'");
 
         return `
-          <tr class="hover:bg-slate-50 transition-colors">
+          <tr class="hover:bg-slate-50 transition-colors ${isChecked ? 'bg-indigo-50/40' : ''}">
+            <td class="p-3 align-top text-center">
+              <input type="checkbox" ${isChecked ? 'checked' : ''} onchange="toggleSelectAsset('${safeCodeAttr}', this.checked)" class="w-4 h-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500 cursor-pointer">
+            </td>
             <td class="p-3 align-top">
               <div class="font-mono font-bold text-slate-800">${item.code}</div>
               ${item.alt_code ? `<div class="font-mono text-[10px] text-indigo-500 mt-0.5 break-all">${item.alt_code}</div>` : ''}
@@ -2199,19 +2456,23 @@
       }
 
       renderTable();
+      populateColleagueSelectors();
       renderMyTaskCard();
       renderAssigneeSummary();
       closeModal();
     }
 
     function deleteItem(code) {
-      showConfirm("確認刪除", `確定要刪除物資 [${code}] 嗎？`, () => {
+      openPinConfirmModal("確認刪除物資", `確定要刪除物資 [${code}] 嗎？`, () => {
         // 採取安全軟刪除 (Soft Delete)
         const item = assets.find(a => a.code === code);
         if (item) {
           item.status = "deleted";
+          selectedAssetCodes.delete(code);
           saveAssetsToStorage(item);
           renderTable();
+          renderMyTaskCard();
+          renderAssigneeSummary();
         }
       });
     }
@@ -2220,7 +2481,7 @@
     // Excel 匯入 / 匯出處理 (專為 A05A 結構深度優化)
     // ==========================================
 
-    // 拆解 A05A 同格雙編號（例如 "EXP-0334-2023-000195-031\nEL0127" 或 "F25-4\nTA0052"）
+    // 拆解 A05A 同格雙編號（例如總部編號換行加中心編號）
     function parseA05ACodes(rawCell) {
       const parts = String(rawCell)
         .split(/[\r\n,;]+|\s{2,}/)
@@ -2557,16 +2818,16 @@
 
     async function downloadSampleTemplate() {
       const sample = [
-        { "物品名稱": "手提電腦", "物品編號": "EL0139\nEXP-0334-2023-000195-043", "存放位置": "401(辦公室)", "牌子及型號": "Lenovo IdeaPad 5", "機身編號": "PF2IQPY3", "經費來源": "LSG", "備註": "電腦名稱:K018EL0139" },
+        { "物品名稱": "手提電腦", "物品編號": "EL0139\nEXP-2023-000195-043", "存放位置": "401(辦公室)", "牌子及型號": "Lenovo IdeaPad 5", "機身編號": "PF2IQPY3", "經費來源": "LSG", "備註": "電腦名稱:K018EL0139" },
         { "物品名稱": "活動摺枱", "物品編號": "TA0052", "存放位置": "4樓大堂", "牌子及型號": "", "機身編號": "", "經費來源": "LSG", "備註": "" }
       ];
       await exportStyledWorkbook(sample, "A05A匯入範本", "A05A物資匯入範本.xlsx");
     }
 
     function confirmResetInventory() {
-      showConfirm(
+      openPinConfirmModal(
         "重設新一輪點存",
-        "警告：此操作會將全部物資的「已點存」狀態重設為「未點存」，以便進行新一輪盤點。\n\n確定要重設嗎？",
+        "警告：此操作會將全部物資的「已點存」狀態重設為「未點存」，以便進行新一輪盤點。\n\n請輸入安全 PIN 碼確認重設：",
         () => {
           assets.forEach(a => {
             if (a.status !== "deleted") {
@@ -2581,6 +2842,8 @@
           document.getElementById("recent-scans-list").innerHTML = `<p class="text-slate-400 py-3 text-center">已開始新一輪點存</p>`;
           saveAssetsToStorage(null, true);
           renderTable();
+          renderMyTaskCard();
+          renderAssigneeSummary();
           showAlert("重設完成", "已成功重設所有點存標記！可開始新一輪點存。");
         }
       );
