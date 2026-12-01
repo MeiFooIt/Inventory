@@ -3,13 +3,16 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>青少年綜合服務中心 - 資產點存系統</title>
+  <title>點存</title>
   
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
-  
-  <!-- SheetJS (Excel 匯入/匯出) -->
+
+  <!-- SheetJS (Excel 匯入讀取) -->
   <script src="https://cdn.sheetjs.com/xlsx-latest/package/dist/xlsx.full.min.js"></script>
+
+  <!-- ExcelJS (支援匯出首行粗體、凍結檢視、自動欄寬及篩選器) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
   
   <!-- HTML5 QR Code Scanner -->
   <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
@@ -64,33 +67,45 @@
           </svg>
         </div>
         <div>
-          <h1 class="text-base font-bold text-slate-900 leading-tight">資產快速點存</h1>
-          <p class="text-xs text-slate-500">青少年綜合服務中心</p>
+          <h1 class="text-base font-bold text-slate-900 leading-tight">點存</h1>
         </div>
       </div>
 
       <!-- 操作人員與管理員解鎖 -->
       <div class="flex items-center space-x-2">
-        <input type="text" id="operatorInput" onchange="updateOperator()" value="" placeholder="輸入姓名" class="text-xs bg-slate-50 border-rose-300 rounded-lg px-2 py-1.5 w-20 focus:outline-none focus:ring-2 focus:ring-brand-500 text-center animate-pulse placeholder-rose-400 font-bold">
-        <button id="adminLoginBtn" onclick="openAdminModal()" class="text-xs bg-slate-100 hover:bg-slate-200 text-slate-600 border border-slate-200 px-2 py-1.5 rounded-lg font-medium transition-colors flex items-center gap-1">
-          🔒 <span class="hidden sm:inline">管理員</span>
+        <input type="text" id="operatorInput" oninput="updateOperator()" onchange="updateOperator()" value="" placeholder="輸入姓名" class="text-xs bg-slate-50 border border-rose-300 rounded-lg px-2 py-1.5 w-24 focus:outline-none focus:ring-2 focus:ring-brand-500 text-center animate-pulse placeholder-rose-400 font-bold">
+        <button id="adminLoginBtn" onclick="openAdminModal()" class="text-xs bg-slate-100 hover:bg-slate-200 text-slate-600 border border-slate-200 px-2.5 py-1.5 rounded-lg font-medium transition-colors flex items-center gap-1">
+          🔒 <span class="hidden sm:inline">管理員登入</span>
         </button>
+        <div id="adminActiveBadge" class="hidden items-center gap-1.5 bg-emerald-50 border border-emerald-200 text-emerald-800 px-2.5 py-1 rounded-lg text-xs">
+          <span class="font-semibold hidden md:inline truncate max-w-[140px]" id="adminEmailDisplay">管理員</span>
+          <button type="button" onclick="logoutAdmin()" class="text-rose-600 hover:text-rose-800 font-bold underline whitespace-nowrap">登出</button>
+        </div>
       </div>
     </div>
 
     <!-- 桌面版標籤切換 -->
-    <div class="hidden md:flex border-t border-slate-100 max-w-6xl mx-auto px-4">
-      <button onclick="switchTab('scan')" id="tab-btn-scan-pc" class="tab-btn py-3 px-4 font-semibold text-sm border-b-2 border-brand-600 text-brand-600 flex items-center gap-2">
+    <div class="hidden md:flex border-t border-slate-100 max-w-6xl mx-auto px-4 overflow-x-auto">
+      <button onclick="switchTab('scan')" id="tab-btn-scan-pc" class="tab-btn py-3 px-4 font-semibold text-sm border-b-2 border-brand-600 text-brand-600 flex items-center gap-2 whitespace-nowrap">
         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
         鏡頭點存
       </button>
-      <button onclick="switchTab('list')" id="tab-btn-list-pc" class="admin-only hidden tab-btn py-3 px-4 font-medium text-sm border-b-2 border-transparent text-slate-500 hover:text-slate-800 flex items-center gap-2">
+      <button onclick="switchTab('request')" id="tab-btn-request-pc" class="tab-btn py-3 px-4 font-medium text-sm border-b-2 border-transparent text-slate-500 hover:text-slate-800 flex items-center gap-2 whitespace-nowrap">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+        新增／註銷申請
+        <span id="req-pending-badge-pc" class="admin-only hidden bg-rose-500 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full">0</span>
+      </button>
+      <button onclick="switchTab('assign')" id="tab-btn-assign-pc" class="admin-only hidden tab-btn py-3 px-4 font-medium text-sm border-b-2 border-transparent text-slate-500 hover:text-slate-800 flex items-center gap-2 whitespace-nowrap">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+        分派點存任務
+      </button>
+      <button onclick="switchTab('list')" id="tab-btn-list-pc" class="admin-only hidden tab-btn py-3 px-4 font-medium text-sm border-b-2 border-transparent text-slate-500 hover:text-slate-800 flex items-center gap-2 whitespace-nowrap">
         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 10h16M4 14h16M4 18h16"></path></svg>
         資產清單 & 管理 (<span id="pc-item-count">0</span>)
       </button>
-      <button onclick="switchTab('excel')" id="tab-btn-excel-pc" class="admin-only hidden tab-btn py-3 px-4 font-medium text-sm border-b-2 border-transparent text-slate-500 hover:text-slate-800 flex items-center gap-2">
+      <button onclick="switchTab('excel')" id="tab-btn-excel-pc" class="admin-only hidden tab-btn py-3 px-4 font-medium text-sm border-b-2 border-transparent text-slate-500 hover:text-slate-800 flex items-center gap-2 whitespace-nowrap">
         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
-        Excel 匯入／匯出
+        Excel & 相片設定
       </button>
     </div>
   </header>
@@ -121,6 +136,27 @@
 
     <!-- 視圖 1: 鏡頭掃描 (Mobile / Scanner Mode) -->
     <section id="view-scan" class="space-y-4">
+      <!-- 個人獲派任務提示卡 (當右上角姓名有獲派資產時自動顯示) -->
+      <div id="my-task-card" class="bg-indigo-50 border border-indigo-200 rounded-2xl p-4 shadow-sm hidden">
+        <div class="flex items-center justify-between mb-2">
+          <div class="flex items-center gap-2">
+            <span class="text-base">🎯</span>
+            <div>
+              <h3 class="text-xs font-bold text-indigo-950"><span id="my-task-name"></span> 的獲派點存任務</h3>
+              <p class="text-[11px] text-indigo-700">已完成 <b id="my-task-done">0</b> / <b id="my-task-total">0</b> 件（剩餘 <b id="my-task-left">0</b> 件）</p>
+            </div>
+          </div>
+          <button onclick="toggleMyTaskList()" id="my-task-toggle-btn" class="text-xs bg-white hover:bg-indigo-100 text-indigo-700 font-semibold px-3 py-1.5 rounded-lg border border-indigo-200 shadow-sm transition-colors">
+            查看清單
+          </button>
+        </div>
+        <div class="w-full bg-indigo-200/70 rounded-full h-2 overflow-hidden">
+          <div id="my-task-bar" class="bg-indigo-600 h-2 rounded-full transition-all duration-300" style="width: 0%"></div>
+        </div>
+        <!-- 展開的個人待點存清單 -->
+        <div id="my-task-list-wrap" class="mt-3 pt-3 border-t border-indigo-200/70 max-h-60 overflow-y-auto custom-scroll divide-y divide-indigo-100 text-xs hidden"></div>
+      </div>
+
       <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
         <div class="flex items-center justify-between mb-3">
           <div class="flex items-center space-x-2">
@@ -145,11 +181,17 @@
         </div>
 
         <!-- 手動補打編號 (備用方案) -->
-        <div class="mt-3 flex gap-2">
-          <input type="text" id="manualCodeInput" placeholder="如標籤破損，請直接手動輸入編號..." class="flex-1 text-sm bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 uppercase focus:ring-2 focus:ring-brand-500 outline-none">
-          <button onclick="handleManualSubmit()" class="bg-brand-600 text-white text-sm font-semibold px-4 py-2 rounded-lg hover:bg-brand-700 active:scale-95 transition-all">
-            確認
-          </button>
+        <div class="mt-3 bg-slate-50 p-3 rounded-xl border border-slate-200">
+          <label class="text-xs font-bold text-slate-600 mb-2 block">手動輸入點存 (如標籤破損)</label>
+          <div class="flex flex-col gap-2">
+            <input type="text" id="manualCodeInput" placeholder="資產編號..." class="w-full text-sm bg-white border border-slate-300 rounded-lg px-3 py-2 uppercase focus:ring-2 focus:ring-brand-500 outline-none">
+            <div class="flex gap-2">
+              <input type="text" id="manualReasonInput" placeholder="請填寫原因 (必填)" class="flex-1 text-sm bg-white border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-brand-500 outline-none">
+              <button onclick="handleManualSubmit()" class="bg-brand-600 text-white text-sm font-semibold px-4 py-2 rounded-lg hover:bg-brand-700 active:scale-95 transition-all whitespace-nowrap">
+                確認
+              </button>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -159,6 +201,9 @@
         <div class="flex-1">
           <h3 id="feedback-title" class="font-bold text-sm">--</h3>
           <p id="feedback-detail" class="text-xs text-slate-500 mt-0.5">--</p>
+          <button id="feedback-photo-btn" type="button" class="mt-2 text-xs bg-white/90 hover:bg-white text-brand-600 font-semibold px-2.5 py-1 rounded-lg border border-brand-200 shadow-sm inline-flex items-center gap-1 hidden">
+            🖼️ 查看物品外型相片
+          </button>
         </div>
       </div>
 
@@ -171,12 +216,204 @@
       </div>
     </section>
 
+    <!-- 視圖 4: 月結新增 / 註銷物品申請 (所有同事可用，管理員可審批及刪相釋放空間) -->
+    <section id="view-request" class="space-y-4 hidden">
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100 mb-4">
+          <div>
+            <h2 class="text-sm font-bold text-slate-800">月結新增／註銷物品申報</h2>
+            <p class="text-xs text-slate-500 mt-0.5">請先在右上角輸入姓名。上傳相片會自動壓縮，方便核實及節省雲端空間。</p>
+          </div>
+          <div class="flex bg-slate-100 p-1 rounded-xl self-start">
+            <button type="button" id="req-subtab-add" onclick="switchReqSubtab('add')" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-brand-600 shadow-sm transition-all">
+              ➕ 新增物品
+            </button>
+            <button type="button" id="req-subtab-cancel" onclick="switchReqSubtab('cancel')" class="px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-800 transition-all">
+              🗑️ 註銷物品
+            </button>
+          </div>
+        </div>
+
+        <!-- 表單 A: 新增物品申請 -->
+        <form id="form-req-add" onsubmit="submitAddRequest(event)" class="space-y-3">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">物品名稱 *</label>
+              <input type="text" id="reqAddName" required placeholder="如：無線簡報器 / 摺疊長枱" class="w-full text-xs bg-slate-50 border border-slate-300 rounded-lg p-2.5 focus:ring-2 focus:ring-brand-500 outline-none">
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">CRM 編號 (Claim 錢財政編號) *</label>
+              <input type="text" id="reqAddCrm" required placeholder="如：EXP-0334-2026-..." class="w-full text-xs bg-slate-50 border border-slate-300 rounded-lg p-2.5 uppercase focus:ring-2 focus:ring-brand-500 outline-none">
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">牌子及型號</label>
+              <input type="text" id="reqAddBrand" placeholder="如：Logitech R500s / 無" class="w-full text-xs bg-slate-50 border border-slate-300 rounded-lg p-2.5 focus:ring-2 focus:ring-brand-500 outline-none">
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">S/N 機身號碼</label>
+              <input type="text" id="reqAddSerial" placeholder="如：SN202688192 / 無" class="w-full text-xs bg-slate-50 border border-slate-300 rounded-lg p-2.5 focus:ring-2 focus:ring-brand-500 outline-none">
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">經費來源 *</label>
+              <input type="text" id="reqAddFunding" required placeholder="如：LSG / Block Grant / JC / 捐贈" class="w-full text-xs bg-slate-50 border border-slate-300 rounded-lg p-2.5 focus:ring-2 focus:ring-brand-500 outline-none">
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">收貨日期 *</label>
+              <input type="date" id="reqAddDate" required class="w-full text-xs bg-slate-50 border border-slate-300 rounded-lg p-2.5 focus:ring-2 focus:ring-brand-500 outline-none">
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">物品相片 (可影多張，最多 3 張，系統自動壓縮) *</label>
+            <label class="flex items-center justify-center gap-2 border-2 border-dashed border-slate-300 hover:border-brand-500 bg-slate-50 rounded-xl p-3 cursor-pointer transition-colors">
+              <input type="file" id="reqAddPhotoInput" accept="image/*" multiple class="hidden" onchange="handleReqPhotoSelect(event, 'add')">
+              <span class="text-xs font-semibold text-brand-600">📸 點擊拍照或揀選相片</span>
+            </label>
+            <div id="reqAddPhotoPreview" class="flex flex-wrap gap-2 mt-2"></div>
+          </div>
+
+          <button type="submit" class="w-full bg-brand-600 hover:bg-brand-700 text-white font-semibold py-2.5 rounded-xl text-xs shadow-sm transition-all active:scale-[0.99]">
+            提交新增物品申請
+          </button>
+        </form>
+
+        <!-- 表單 B: 註銷物品申請 -->
+        <form id="form-req-cancel" onsubmit="submitCancelRequest(event)" class="space-y-3 hidden">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">物品編號 * (輸入後自動帶出名稱)</label>
+              <input type="text" id="reqCancelCode" required oninput="autoFillCancelName()" placeholder="如：EL0139 或 TA0052" class="w-full text-xs bg-slate-50 border border-slate-300 rounded-lg p-2.5 uppercase focus:ring-2 focus:ring-brand-500 outline-none">
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">物品名稱 *</label>
+              <input type="text" id="reqCancelName" required placeholder="自動帶出或手動輸入名稱" class="w-full text-xs bg-slate-50 border border-slate-300 rounded-lg p-2.5 focus:ring-2 focus:ring-brand-500 outline-none">
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">申請人 *</label>
+              <input type="text" id="reqCancelApplicant" required placeholder="申請同事姓名" class="w-full text-xs bg-slate-50 border border-slate-300 rounded-lg p-2.5 focus:ring-2 focus:ring-brand-500 outline-none">
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">註銷日期 *</label>
+              <input type="date" id="reqCancelDate" required class="w-full text-xs bg-slate-50 border border-slate-300 rounded-lg p-2.5 focus:ring-2 focus:ring-brand-500 outline-none">
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">註銷原因 *</label>
+            <input type="text" id="reqCancelReason" required placeholder="如：零件老化無法維修 / 破損構成危險" class="w-full text-xs bg-slate-50 border border-slate-300 rounded-lg p-2.5 focus:ring-2 focus:ring-brand-500 outline-none">
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">損壞情況相片 (選填，最多 3 張)</label>
+            <label class="flex items-center justify-center gap-2 border-2 border-dashed border-slate-300 hover:border-rose-400 bg-slate-50 rounded-xl p-3 cursor-pointer transition-colors">
+              <input type="file" id="reqCancelPhotoInput" accept="image/*" multiple class="hidden" onchange="handleReqPhotoSelect(event, 'cancel')">
+              <span class="text-xs font-semibold text-rose-600">📸 附加損壞相片 (選填)</span>
+            </label>
+            <div id="reqCancelPhotoPreview" class="flex flex-wrap gap-2 mt-2"></div>
+          </div>
+
+          <button type="submit" class="w-full bg-rose-600 hover:bg-rose-700 text-white font-semibold py-2.5 rounded-xl text-xs shadow-sm transition-all active:scale-[0.99]">
+            提交註銷物品申請
+          </button>
+        </form>
+      </div>
+
+      <!-- 管理員專用：月結申請審批與釋放空間面板 -->
+      <div class="admin-only hidden bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
+          <div>
+            <h3 class="text-sm font-bold text-slate-800">🔒 管理員：月結申請清單 & 相片容量管理</h3>
+            <p class="text-xs text-slate-500 mt-0.5">
+              目前暫存申請佔用：<b id="req-storage-kb" class="text-brand-600">0 KB</b> / 免費上限 1,048,576 KB (1 GB)。處理後刪除紀錄即可徹底釋放空間。
+            </p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="exportRequestsToExcel()" class="text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-semibold px-3 py-2 rounded-lg shadow-sm">
+              📥 匯出申請表 Excel
+            </button>
+            <button onclick="clearProcessedRequests()" class="text-xs bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 font-semibold px-3 py-2 rounded-lg">
+              🧹 刪除所有「已處理」釋放空間
+            </button>
+          </div>
+        </div>
+
+        <div id="admin-requests-list" class="divide-y divide-slate-100 text-xs">
+          <p class="text-slate-400 py-4 text-center">目前沒有待處理的新增或註銷申請</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 視圖 5: 分派點存任務 (管理員專用) -->
+    <section id="view-assign" class="space-y-4 hidden">
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <!-- 左側：按分類與數量快速派工 -->
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3">
+          <div>
+            <h3 class="text-sm font-bold text-slate-800">🎯 分派同事點存資產</h3>
+            <p class="text-xs text-slate-500 mt-1">
+              選擇分類及件數分派給指定同事。同事只需在右上角輸入相同姓名，掃描頁即會顯示其專屬點存清單與進度。
+            </p>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">1. 選擇物資分類 (僅計算未點存且未分派項目)</label>
+            <select id="assignCategorySelect" onchange="updateAssignableHint()" class="w-full text-xs bg-slate-50 border border-slate-300 rounded-lg p-2.5 font-medium text-slate-700">
+              <option value="all">所有分類</option>
+            </select>
+            <p id="assignAvailableHint" class="text-[11px] text-brand-600 mt-1 font-medium">可分派件數：0 件</p>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">2. 分派件數</label>
+              <input type="number" id="assignCountInput" min="1" value="50" class="w-full text-xs bg-slate-50 border border-slate-300 rounded-lg p-2.5 focus:ring-2 focus:ring-brand-500 outline-none">
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">3. 負責同事姓名 *</label>
+              <input type="text" id="assignColleagueInput" placeholder="如：阿強" class="w-full text-xs bg-slate-50 border border-slate-300 rounded-lg p-2.5 focus:ring-2 focus:ring-brand-500 outline-none">
+            </div>
+          </div>
+
+          <button type="button" onclick="assignTasksToColleague()" class="w-full bg-brand-600 hover:bg-brand-700 text-white font-semibold py-2.5 px-4 rounded-xl text-xs shadow-sm transition-all">
+            立即分派任務
+          </button>
+        </div>
+
+        <!-- 右側：各同事派工進度總覽 -->
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="text-sm font-bold text-slate-800">📊 同事派工進度總覽</h3>
+              <button onclick="clearAllAssignments()" class="text-[11px] text-rose-500 hover:text-rose-700 font-medium underline">
+                清空所有派工標記
+              </button>
+            </div>
+            <div id="assignee-summary-list" class="space-y-2.5 max-h-72 overflow-y-auto custom-scroll text-xs">
+              <p class="text-slate-400 py-6 text-center">尚未分派任何任務</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <!-- 視圖 2: 資產清單與 CRUD 管理 -->
     <section id="view-list" class="space-y-4 hidden">
       <!-- 篩選與工具列 -->
       <div class="bg-white p-3 rounded-xl border border-slate-200 shadow-sm flex flex-col sm:flex-row gap-2 justify-between items-center">
-        <div class="flex w-full sm:w-auto gap-2">
-          <input type="text" id="searchInput" oninput="renderTable()" placeholder="搜尋編號、物品名稱、分類..." class="text-xs bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 w-full sm:w-64 focus:outline-none focus:ring-2 focus:ring-brand-500">
+        <div class="flex flex-wrap sm:flex-nowrap w-full sm:w-auto gap-2">
+          <input type="text" id="searchInput" oninput="renderTable()" placeholder="搜尋編號、EXP編號、名稱、電腦名、S/N、位置..." class="text-xs bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 w-full sm:w-72 focus:outline-none focus:ring-2 focus:ring-brand-500">
+          <select id="categoryFilter" onchange="renderTable()" class="text-xs bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-2 font-medium text-slate-600">
+            <option value="all">所有分類</option>
+          </select>
           <select id="statusFilter" onchange="renderTable()" class="text-xs bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-2 font-medium text-slate-600">
             <option value="all">所有狀態</option>
             <option value="scanned">已點存</option>
@@ -185,7 +422,7 @@
         </div>
         
         <div class="flex w-full sm:w-auto justify-end gap-2">
-          <button onclick="openAddModal()" class="w-full sm:w-auto bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold px-3.5 py-2 rounded-lg flex items-center justify-center gap-1.5 shadow-sm">
+          <button onclick="openAddModal()" class="w-full sm:w-auto bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold px-3.5 py-2 rounded-lg flex items-center justify-center gap-1.5 shadow-sm whitespace-nowrap">
             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
             手動新增物資
           </button>
@@ -194,13 +431,13 @@
 
       <!-- 物資表格 -->
       <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-        <div class="overflow-x-auto custom-scroll max-h-[500px]">
+        <div class="overflow-x-auto custom-scroll max-h-[520px]">
           <table class="w-full text-left border-collapse text-xs">
             <thead class="bg-slate-50 sticky top-0 border-b border-slate-200 z-10 text-slate-600 font-semibold">
               <tr>
-                <th class="p-3">資產編號</th>
-                <th class="p-3">物品名稱</th>
-                <th class="p-3 hidden sm:table-cell">分類</th>
+                <th class="p-3">物品編號</th>
+                <th class="p-3">物品名稱 / 型號 / S/N</th>
+                <th class="p-3 hidden sm:table-cell">分類 / 位置</th>
                 <th class="p-3">狀態</th>
                 <th class="p-3 hidden md:table-cell">點存人員 / 時間</th>
                 <th class="p-3 text-right">操作</th>
@@ -223,9 +460,9 @@
             <div class="w-10 h-10 rounded-xl bg-indigo-50 text-brand-600 flex items-center justify-center mb-3">
               <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path></svg>
             </div>
-            <h3 class="font-bold text-slate-800 text-sm">匯入現有物資 Excel 表</h3>
+            <h3 class="font-bold text-slate-800 text-sm">匯入 A05A 物資記錄表 Excel</h3>
             <p class="text-xs text-slate-500 mt-1 leading-relaxed">
-              支援拖放或選擇現有清單（.xlsx 或 .csv）。系統會自動識別資產編號、物品名稱與分類。採用<b>合併（Merge）模式</b>，現有手動登記項目不會遺失。
+              完美支援<b>小童群益會 A05A 原生表格</b>！系統會自動跳過頂部簽名及注意事項、自動識別插行分類（如 TA、EL、AU）、自動拆解同格雙編號（如 <code class="bg-slate-100 px-1 rounded">EL0127</code> + <code class="bg-slate-100 px-1 rounded">EXP-0334...</code>），並自動略過已填寫取消日期的註銷項目。
             </p>
           </div>
 
@@ -264,6 +501,29 @@
           </div>
         </div>
       </div>
+
+      <!-- 物品外型相片庫配對設定 -->
+      <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3">
+        <div>
+          <h3 class="font-bold text-slate-800 text-sm">🖼️ 物品外型相片自動識別設定</h3>
+          <p class="text-xs text-slate-500 mt-1 leading-relaxed">
+            你有兩種方式讓同事點存時睇到物品外型相片：<br>
+            <b>方法 1（最推薦、免逐件貼 Link）</b>：在 GitHub 專案內開一個 <code class="bg-slate-100 px-1 rounded">photos</code> 資料夾，將相片直接用物品編號命名（如 <code class="bg-slate-100 px-1 rounded">EL0139.jpg</code>），在下方填入 <code class="bg-slate-100 px-1 rounded">./photos/</code> 儲存即可全自動配對！<br>
+            <b>方法 2（Google Drive 連結）</b>：在 Excel 加一欄「相片連結」或在資產清單「修改」內貼上 Google Drive 相片分享連結（權限設為知道連結的任何人可檢視），系統會自動轉換顯示。
+          </p>
+        </div>
+        <div class="flex flex-col sm:flex-row gap-2">
+          <input type="text" id="photoBaseUrlInput" placeholder="相片資料夾網址前綴，例如 ./photos/ 或 https://你的網址/photos/" class="flex-1 text-xs bg-slate-50 border border-slate-300 rounded-lg px-3 py-2.5 focus:ring-2 focus:ring-brand-500 outline-none">
+          <select id="photoExtSelect" class="text-xs bg-slate-50 border border-slate-300 rounded-lg px-3 py-2.5 font-medium text-slate-700">
+            <option value="jpg">自動配對 .jpg</option>
+            <option value="png">自動配對 .png</option>
+            <option value="jpeg">自動配對 .jpeg</option>
+          </select>
+          <button type="button" onclick="savePhotoSettings()" class="bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold px-4 py-2.5 rounded-lg whitespace-nowrap shadow-sm">
+            儲存相片設定
+          </button>
+        </div>
+      </div>
     </section>
   </main>
 
@@ -273,34 +533,67 @@
       <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z"></path></svg>
       掃描點存
     </button>
+    <button onclick="switchTab('request')" id="tab-btn-request-m" class="flex-1 py-2 flex flex-col items-center text-slate-400 font-medium text-[11px] relative">
+      <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+      新增/註銷
+    </button>
+    <button onclick="switchTab('assign')" id="tab-btn-assign-m" class="admin-only hidden flex-1 py-2 flex flex-col items-center text-slate-400 font-medium text-[11px]">
+      <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+      派工
+    </button>
     <button onclick="switchTab('list')" id="tab-btn-list-m" class="admin-only hidden flex-1 py-2 flex flex-col items-center text-slate-400 font-medium text-[11px]">
       <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 10h16M4 14h16M4 18h16"></path></svg>
       資產清單
     </button>
     <button onclick="switchTab('excel')" id="tab-btn-excel-m" class="admin-only hidden flex-1 py-2 flex flex-col items-center text-slate-400 font-medium text-[11px]">
       <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
-      Excel 匯出
+      Excel
     </button>
   </nav>
 
-  <!-- 管理員登入 Modal -->
+  <!-- 管理員電郵認證登入 Modal -->
   <div id="adminModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
     <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-2xl border border-slate-100 transform transition-all">
-      <h3 class="font-bold text-slate-800 text-sm mb-4 flex items-center gap-2">
-        <span class="text-lg">🔒</span> 管理員模式解鎖
-      </h3>
-      <input type="password" id="adminPin" placeholder="請輸入 PIN 碼" class="w-full text-center tracking-[0.5em] text-xl bg-slate-50 border border-slate-300 rounded-lg p-3 focus:ring-2 focus:ring-brand-500 outline-none mb-4">
-      <div id="adminErrorMsg" class="text-rose-500 text-xs text-center mb-3 hidden">密碼錯誤，請重試。</div>
-      <div class="flex justify-end gap-2">
-        <button type="button" onclick="closeAdminModal()" class="px-4 py-2 text-xs font-medium text-slate-600 hover:bg-slate-100 rounded-lg w-full">取消</button>
-        <button type="button" onclick="verifyAdmin()" class="px-4 py-2 text-xs font-semibold bg-brand-600 hover:bg-brand-700 text-white rounded-lg shadow-sm w-full">驗證並解鎖</button>
+      <div class="flex justify-between items-center mb-3">
+        <h3 class="font-bold text-slate-800 text-sm flex items-center gap-2">
+          <span class="text-lg">🔐</span> 管理員電郵登入
+        </h3>
+        <button type="button" onclick="closeAdminModal()" class="text-slate-400 hover:text-slate-600 text-xl font-bold leading-none">&times;</button>
       </div>
+      <p class="text-xs text-slate-500 mb-3 leading-relaxed">
+        請使用已授權之機構／管理員電郵登入，以解鎖資產管理、派工及 Excel 匯入匯出權限。
+      </p>
+
+      <div id="adminPreviewNotice" class="bg-amber-50 border border-amber-200 text-amber-800 rounded-xl p-2.5 text-[11px] mb-3 hidden">
+        💡 偵測到目前為本機預覽模式（尚未填入 Firebase API Key）。你可直接點擊下方按鈕預覽管理員介面；放上 GitHub 並連接 Firebase 後將強制啟用真實電郵驗證。
+      </div>
+
+      <form id="adminLoginForm" onsubmit="verifyAdmin(event)" class="space-y-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">管理員電郵</label>
+          <input type="email" id="adminEmail" autocomplete="username" placeholder="admin@ngo.org.hk" class="w-full text-xs bg-slate-50 border border-slate-300 rounded-lg p-2.5 focus:ring-2 focus:ring-brand-500 outline-none">
+        </div>
+        <div>
+          <div class="flex justify-between items-center mb-1">
+            <label class="block text-xs font-semibold text-slate-600">登入密碼</label>
+            <button type="button" onclick="sendAdminResetEmail()" class="text-[11px] text-brand-600 hover:underline">忘記密碼？</button>
+          </div>
+          <input type="password" id="adminPassword" autocomplete="current-password" placeholder="請輸入密碼" class="w-full text-xs bg-slate-50 border border-slate-300 rounded-lg p-2.5 focus:ring-2 focus:ring-brand-500 outline-none">
+        </div>
+
+        <div id="adminErrorMsg" class="text-rose-600 bg-rose-50 border border-rose-200 rounded-lg p-2 text-xs text-center hidden"></div>
+
+        <div class="flex justify-end gap-2 pt-1">
+          <button type="button" onclick="closeAdminModal()" class="px-4 py-2.5 text-xs font-medium text-slate-600 hover:bg-slate-100 rounded-lg w-full">取消</button>
+          <button type="submit" id="adminSubmitBtn" class="px-4 py-2.5 text-xs font-semibold bg-brand-600 hover:bg-brand-700 text-white rounded-lg shadow-sm w-full">登入並解鎖</button>
+        </div>
+      </form>
     </div>
   </div>
 
   <!-- 手動新增/修改資產 Modal -->
   <div id="itemModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
-    <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-2xl border border-slate-100">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-2xl border border-slate-100 max-h-[90vh] overflow-y-auto">
       <div class="flex justify-between items-center mb-4">
         <h3 id="modalTitle" class="font-bold text-slate-800 text-sm">新增物資資料</h3>
         <button onclick="closeModal()" class="text-slate-400 hover:text-slate-600 text-xl font-bold">&times;</button>
@@ -309,30 +602,58 @@
       <form id="itemForm" onsubmit="saveItem(event)" class="space-y-3">
         <input type="hidden" id="editOriginalCode">
         
-        <div>
-          <label class="block text-xs font-semibold text-slate-600 mb-1">資產編號 (QR Code 內容) *</label>
-          <input type="text" id="modalCode" required placeholder="如 EL00124" class="w-full text-xs bg-slate-50 border border-slate-300 rounded-lg p-2.5 uppercase focus:ring-2 focus:ring-brand-500 outline-none">
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">中心物品編號 *</label>
+            <input type="text" id="modalCode" required placeholder="如 EL0127" class="w-full text-xs bg-slate-50 border border-slate-300 rounded-lg p-2.5 uppercase focus:ring-2 focus:ring-brand-500 outline-none">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">總部/關聯編號 (選填)</label>
+            <input type="text" id="modalAltCode" placeholder="如 EXP-0334-..." class="w-full text-xs bg-slate-50 border border-slate-300 rounded-lg p-2.5 uppercase focus:ring-2 focus:ring-brand-500 outline-none">
+          </div>
         </div>
 
         <div>
           <label class="block text-xs font-semibold text-slate-600 mb-1">物品名稱 *</label>
-          <input type="text" id="modalName" required placeholder="如 Lenovo 筆記型電腦" class="w-full text-xs bg-slate-50 border border-slate-300 rounded-lg p-2.5 focus:ring-2 focus:ring-brand-500 outline-none">
+          <input type="text" id="modalName" required placeholder="如 手提電腦 / 摺枱" class="w-full text-xs bg-slate-50 border border-slate-300 rounded-lg p-2.5 focus:ring-2 focus:ring-brand-500 outline-none">
         </div>
 
         <div class="grid grid-cols-2 gap-2">
           <div>
             <label class="block text-xs font-semibold text-slate-600 mb-1">分類</label>
-            <input type="text" id="modalCategory" placeholder="如 IT設備 / 活動器材" class="w-full text-xs bg-slate-50 border border-slate-300 rounded-lg p-2.5 focus:ring-2 focus:ring-brand-500 outline-none">
+            <input type="text" id="modalCategory" placeholder="如 EL (ELECTRONIC)" class="w-full text-xs bg-slate-50 border border-slate-300 rounded-lg p-2.5 focus:ring-2 focus:ring-brand-500 outline-none">
           </div>
           <div>
-            <label class="block text-xs font-semibold text-slate-600 mb-1">放置位置 (選填)</label>
-            <input type="text" id="modalLocation" placeholder="如 201 多用途室" class="w-full text-xs bg-slate-50 border border-slate-300 rounded-lg p-2.5 focus:ring-2 focus:ring-brand-500 outline-none">
+            <label class="block text-xs font-semibold text-slate-600 mb-1">存放位置</label>
+            <input type="text" id="modalLocation" placeholder="如 401室(辦公室)" class="w-full text-xs bg-slate-50 border border-slate-300 rounded-lg p-2.5 focus:ring-2 focus:ring-brand-500 outline-none">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">牌子及型號</label>
+            <input type="text" id="modalBrand" placeholder="如 Lenovo IdeaPad 5" class="w-full text-xs bg-slate-50 border border-slate-300 rounded-lg p-2.5 focus:ring-2 focus:ring-brand-500 outline-none">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">機身編號 (S/N)</label>
+            <input type="text" id="modalSerial" placeholder="如 PF2IQPY3" class="w-full text-xs bg-slate-50 border border-slate-300 rounded-lg p-2.5 focus:ring-2 focus:ring-brand-500 outline-none">
           </div>
         </div>
 
         <div>
-          <label class="block text-xs font-semibold text-slate-600 mb-1">備註</label>
-          <input type="text" id="modalNotes" placeholder="如 需配備充電線" class="w-full text-xs bg-slate-50 border border-slate-300 rounded-lg p-2.5 focus:ring-2 focus:ring-brand-500 outline-none">
+          <label class="block text-xs font-semibold text-slate-600 mb-1">備註 (如電腦名稱 / 經費)</label>
+          <input type="text" id="modalNotes" placeholder="如 電腦名稱:K018EL0139" class="w-full text-xs bg-slate-50 border border-slate-300 rounded-lg p-2.5 focus:ring-2 focus:ring-brand-500 outline-none">
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">獲派點存同事 (選填)</label>
+            <input type="text" id="modalAssignedTo" placeholder="如 阿強" class="w-full text-xs bg-slate-50 border border-slate-300 rounded-lg p-2.5 focus:ring-2 focus:ring-brand-500 outline-none">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">外型相片連結 (支援 GDrive)</label>
+            <input type="text" id="modalPhotoUrl" placeholder="貼上 Google Drive 或圖片網址" class="w-full text-xs bg-slate-50 border border-slate-300 rounded-lg p-2.5 focus:ring-2 focus:ring-brand-500 outline-none">
+          </div>
         </div>
 
         <div class="flex justify-end gap-2 pt-3">
@@ -343,129 +664,324 @@
     </div>
   </div>
 
+  <!-- 相片預覽 Lightbox Modal -->
+  <div id="photoPreviewModal" onclick="closePhotoModal()" class="fixed inset-0 bg-slate-900/80 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+    <div onclick="event.stopPropagation()" class="bg-white rounded-2xl max-w-lg w-full p-4 shadow-2xl">
+      <div class="flex justify-between items-center mb-3">
+        <h3 id="photoModalTitle" class="font-bold text-slate-800 text-sm truncate pr-2">物品相片預覽</h3>
+        <button onclick="closePhotoModal()" class="text-slate-400 hover:text-slate-600 text-xl font-bold leading-none">&times;</button>
+      </div>
+      <div class="bg-slate-100 rounded-xl overflow-hidden min-h-[220px] max-h-[65vh] flex items-center justify-center relative">
+        <img id="photoModalImg" alt="物品相片" class="max-h-[65vh] w-auto object-contain hidden">
+        <div id="photoModalError" class="text-xs text-slate-500 p-6 text-center hidden">
+          找不到此物品的外型相片。<br><span class="text-[11px] text-slate-400">（請確認已上傳對應編號相片，或 Google Drive 連結已開啟「知道連結的任何人可檢視」）</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 系統訊息與確認對話框 Modal (取代原生 alert/confirm) -->
+  <div id="dialogModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-2xl border border-slate-100">
+      <h3 id="dialogTitle" class="font-bold text-slate-800 text-sm mb-2">系統提示</h3>
+      <p id="dialogMessage" class="text-xs text-slate-600 whitespace-pre-line leading-relaxed mb-4"></p>
+      <div class="flex justify-end gap-2">
+        <button id="dialogCancelBtn" type="button" class="px-4 py-2 text-xs font-medium text-slate-600 hover:bg-slate-100 rounded-lg hidden">取消</button>
+        <button id="dialogConfirmBtn" type="button" class="px-4 py-2 text-xs font-semibold bg-brand-600 hover:bg-brand-700 text-white rounded-lg shadow-sm">確定</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Firebase 核心與資料同步模組 -->
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-    import { getFirestore, doc, setDoc, collection, onSnapshot, writeBatch } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+    import {
+      getAuth,
+      signInAnonymously,
+      signInWithCustomToken,
+      signInWithEmailAndPassword,
+      signOut,
+      onAuthStateChanged,
+      sendPasswordResetEmail
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, setDoc, deleteDoc, collection, onSnapshot, writeBatch } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
     // ====== 請將以下 YOUR_XXXX 替換為你在 Firebase 後台獲取的真實資料 ======
     const defaultConfig = {
-      apiKey: "AIzaSyDu0u5pcnMssFmt2dsrIKAYyN8O9gTt0qQ",
-      authDomain: "inventory-861f1.firebaseapp.com",
-      projectId: "inventory-861f1",
-      storageBucket: "inventory-861f1.firebasestorage.app",
-      messagingSenderId: "283952935089",
-      appId: "1:283952935089:web:13fee1ff3efaf51c6f3290",
-      measurementId: "G-EV0VJHFRX8"
+      apiKey: "YOUR_API_KEY",
+      authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
+      projectId: "YOUR_PROJECT_ID",
+      storageBucket: "YOUR_PROJECT_ID.appspot.com",
+      messagingSenderId: "YOUR_MESSAGING_SENDER_ID",
+      appId: "YOUR_APP_ID"
     };
     
     const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : defaultConfig;
     const appId = typeof __app_id !== 'undefined' ? __app_id : 'local-inventory-app';
+    // 只有填入真實 Firebase 設定（而非沙盒預設環境）時，才強制要求 Firebase 電郵密碼驗證
+    const hasCustomFirebaseKey = defaultConfig.apiKey && defaultConfig.apiKey !== "YOUR_API_KEY";
+    const isFirebaseConfigured = Boolean(firebaseConfig && firebaseConfig.apiKey && firebaseConfig.apiKey !== "YOUR_API_KEY");
 
-    const app = initializeApp(firebaseConfig);
-    const auth = getAuth(app);
-    const db = getFirestore(app);
+    // 確保編號轉為合法的 Firestore Document ID (過濾斜線、換行等字元)
+    function toSafeDocId(code) {
+      return String(code).trim().replace(/[\/\\.#$\[\]\s]+/g, '_');
+    }
 
     // 暴露 API 畀主程式呼叫
     window.FirebaseAPI = {
       ready: false,
       syncActive: false,
+      requireEmailAuth: hasCustomFirebaseKey,
       updateAsset: async (asset) => {},
-      batchUpsert: async (assetsArray) => {}
+      batchUpsert: async (assetsArray) => {},
+      saveRequest: async (reqObj) => {},
+      deleteRequest: async (reqId) => {},
+      saveSettings: async (settingsObj) => {},
+      loginAdmin: async (email, password) => { throw new Error("尚未設定 Firebase"); },
+      logoutAdmin: async () => {},
+      resetPassword: async (email) => { throw new Error("尚未設定 Firebase"); }
     };
 
-    async function initAuth() {
+    if (isFirebaseConfigured) {
       try {
-        if (typeof __initial_auth_token !== 'undefined') {
-          await signInWithCustomToken(auth, __initial_auth_token);
-        } else {
-          await signInAnonymously(auth);
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+        let listenersStarted = false;
+
+        // 暴露管理員電郵登入、登出及重設密碼方法
+        window.FirebaseAPI.loginAdmin = async (email, password) => {
+          const cred = await signInWithEmailAndPassword(auth, email, password);
+          return cred.user;
+        };
+
+        window.FirebaseAPI.logoutAdmin = async () => {
+          await signOut(auth);
+        };
+
+        window.FirebaseAPI.resetPassword = async (email) => {
+          await sendPasswordResetEmail(auth, email);
+        };
+
+        // 監聽身分狀態：管理員（電郵登入）自動解鎖後台；一般同事自動以匿名身分點存
+        onAuthStateChanged(auth, async (user) => {
+          if (!user) {
+            try {
+              if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                await signInWithCustomToken(auth, __initial_auth_token);
+              } else {
+                await signInAnonymously(auth);
+              }
+            } catch (e) {
+              console.warn("Firebase 匿名連線尚未啟用:", e);
+            }
+            return;
+          }
+
+          window.FirebaseAPI.ready = true;
+          if (!listenersStarted) {
+            listenersStarted = true;
+            startRealtimeSync(auth, db);
+          }
+
+          // 檢查是否為真實電郵登入的管理員（非匿名且帶有 email）
+          const isEmailAdmin = Boolean(!user.isAnonymous && user.email);
+          if (typeof window.applyAdminAuthState === 'function') {
+            window.applyAdminAuthState(isEmailAdmin, user.email || "");
+          }
+        });
+
+        function startRealtimeSync(auth, db) {
+          const colRef = collection(db, 'artifacts', appId, 'public', 'data', 'inventory_items');
+          const reqColRef = collection(db, 'artifacts', appId, 'public', 'data', 'inventory_requests');
+          const settingsDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'app_settings', 'config');
+          
+          // 1. 實時監聽資產清單
+          onSnapshot(colRef, (snapshot) => {
+            const cloudAssets = [];
+            snapshot.forEach(docSnap => cloudAssets.push(docSnap.data()));
+            
+            if (cloudAssets.length > 0 || !window.FirebaseAPI.syncActive) {
+              if (cloudAssets.length > 0) {
+                window.assets = cloudAssets;
+                localStorage.setItem("inventory_assets", JSON.stringify(cloudAssets));
+              }
+              window.FirebaseAPI.syncActive = true;
+              
+              if (typeof window.updateDashboard === 'function') window.updateDashboard();
+              if (typeof window.populateCategoryFilter === 'function') window.populateCategoryFilter();
+              if (typeof window.renderTable === 'function') window.renderTable();
+              if (typeof window.renderMyTaskCard === 'function') window.renderMyTaskCard();
+              if (typeof window.renderAssigneeSummary === 'function') window.renderAssigneeSummary();
+            }
+          }, (error) => {
+            console.warn("Firebase 資產同步監聽錯誤:", error);
+          });
+
+          // 2. 實時監聽月結新增/註銷申請
+          onSnapshot(reqColRef, (snapshot) => {
+            const cloudReqs = [];
+            snapshot.forEach(docSnap => cloudReqs.push(docSnap.data()));
+            cloudReqs.sort((a, b) => (b.created_at || "").localeCompare(a.created_at || ""));
+            window.assetRequests = cloudReqs;
+            localStorage.setItem("inventory_requests", JSON.stringify(cloudReqs));
+            if (typeof window.renderAdminRequests === 'function') window.renderAdminRequests();
+          }, (error) => {
+            console.warn("Firebase 申請單同步錯誤:", error);
+          });
+
+          // 3. 實時監聽全局相片資料夾設定
+          onSnapshot(settingsDocRef, (docSnap) => {
+            if (docSnap.exists()) {
+              window.appSettings = docSnap.data();
+              localStorage.setItem("inventory_settings", JSON.stringify(window.appSettings));
+              if (typeof window.syncPhotoSettingsUI === 'function') window.syncPhotoSettingsUI();
+              if (typeof window.renderTable === 'function') window.renderTable();
+              if (typeof window.renderMyTaskCard === 'function') window.renderMyTaskCard();
+            }
+          }, (error) => {
+            console.warn("Firebase 設定同步錯誤:", error);
+          });
+
+          // 定義上傳單一資產
+          window.FirebaseAPI.updateAsset = async (asset) => {
+            if (!auth.currentUser || !asset || !asset.code) return;
+            const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'inventory_items', toSafeDocId(asset.code));
+            await setDoc(docRef, asset, { merge: true });
+          };
+
+          // 定義批次上傳資產
+          window.FirebaseAPI.batchUpsert = async (assetsArray) => {
+            if (!auth.currentUser) return;
+            const chunkSize = 400;
+            for (let i = 0; i < assetsArray.length; i += chunkSize) {
+              const chunk = assetsArray.slice(i, i + chunkSize);
+              const batch = writeBatch(db);
+              chunk.forEach(asset => {
+                if (!asset || !asset.code) return;
+                const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'inventory_items', toSafeDocId(asset.code));
+                batch.set(docRef, asset, { merge: true });
+              });
+              await batch.commit();
+            }
+          };
+
+          // 定義儲存及徹底刪除申請單（釋放相片容量）
+          window.FirebaseAPI.saveRequest = async (reqObj) => {
+            if (!auth.currentUser || !reqObj || !reqObj.id) return;
+            const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'inventory_requests', toSafeDocId(reqObj.id));
+            await setDoc(docRef, reqObj, { merge: true });
+          };
+
+          window.FirebaseAPI.deleteRequest = async (reqId) => {
+            if (!auth.currentUser || !reqId) return;
+            const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'inventory_requests', toSafeDocId(reqId));
+            await deleteDoc(docRef);
+          };
+
+          window.FirebaseAPI.saveSettings = async (settingsObj) => {
+            if (!auth.currentUser) return;
+            await setDoc(settingsDocRef, settingsObj, { merge: true });
+          };
         }
-        window.FirebaseAPI.ready = true;
-        startRealtimeSync();
-      } catch (e) {
-        console.error("Firebase Auth 錯誤:", e);
+      } catch (err) {
+        console.warn("Firebase 初始化略過，使用本機儲存:", err);
       }
     }
-
-    function startRealtimeSync() {
-      const colRef = collection(db, 'artifacts', appId, 'public', 'data', 'inventory_items');
-      
-      // 實時監聽雲端資料庫變更
-      onSnapshot(colRef, (snapshot) => {
-        const cloudAssets = [];
-        snapshot.forEach(doc => cloudAssets.push(doc.data()));
-        
-        if (cloudAssets.length > 0 || !window.FirebaseAPI.syncActive) {
-          // 如果雲端有資料，就以雲端為準覆蓋本機
-          if (cloudAssets.length > 0) {
-            window.assets = cloudAssets;
-            localStorage.setItem("inventory_assets", JSON.stringify(cloudAssets));
-          }
-          window.FirebaseAPI.syncActive = true;
-          
-          if (typeof window.updateDashboard === 'function') window.updateDashboard();
-          if (typeof window.renderTable === 'function') window.renderTable();
-        }
-      }, (error) => {
-        console.error("Firebase 同步錯誤:", error);
-      });
-
-      // 定義上傳單一物件
-      window.FirebaseAPI.updateAsset = async (asset) => {
-        if (!auth.currentUser) return;
-        const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'inventory_items', asset.code);
-        await setDoc(docRef, asset, { merge: true });
-      };
-
-      // 定義批次上傳 (Excel 匯入用，處理過大數據會斬件上傳)
-      window.FirebaseAPI.batchUpsert = async (assetsArray) => {
-        if (!auth.currentUser) return;
-        const chunkSize = 400; // Firebase 限制每次 batch 最多 500 個操作
-        for (let i = 0; i < assetsArray.length; i += chunkSize) {
-          const chunk = assetsArray.slice(i, i + chunkSize);
-          const batch = writeBatch(db);
-          chunk.forEach(asset => {
-            const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'inventory_items', asset.code);
-            batch.set(docRef, asset, { merge: true });
-          });
-          await batch.commit();
-        }
-      };
-    }
-
-    initAuth();
   </script>
 
   <!-- 系統核心邏輯 -->
   <script>
-    // 預設資料 (若使用者尚未上載 Excel)
+    // 預設測試資料 (配合 A05A 欄位格式)
     const DEFAULT_ASSETS = [
-      { code: "EL00124", name: "Lenovo ThinkPad 筆記型電腦", category: "IT設備", location: "活動室 1", status: "unscanned", scanned_by: "", scanned_at: "", notes: "" },
-      { code: "EL00125A", name: "機械人編程套裝 (主控制器)", category: "STEM器材", location: "STEM工作室", status: "unscanned", scanned_by: "", scanned_at: "", notes: "整組需連同A-D點存" },
-      { code: "EL00125B", name: "機械人編程套裝 (傳感器盒)", category: "STEM器材", location: "STEM工作室", status: "unscanned", scanned_by: "", scanned_at: "", notes: "" },
-      { code: "AV00301", name: "Sony 無線麥克風 (一對)", category: "影音器材", location: "大禮堂音響櫃", status: "unscanned", scanned_by: "", scanned_at: "", notes: "" },
-      { code: "GM00042", name: "桌遊 - 卡卡頌 (Carcassonne)", category: "青年桌遊", location: "休閒閣", status: "unscanned", scanned_by: "", scanned_at: "", notes: "" }
+      { code: "EL0036", alt_code: "", name: "ASUS RT-AC1900 GIGABIT ROUTER (無線網絡)", category: "EL (ELECTRONIC)", location: "400(辦公室) 伺服器櫃", brand: "ASUS RT-AC68U", serial: "G2IF0H000148", funding: "LSG", status: "unscanned", scanned_by: "", scanned_at: "", notes: "" },
+      { code: "EL0127", alt_code: "EXP-0334-2023-000195-031", name: "網絡交換器 Switch", category: "EL (ELECTRONIC)", location: "401(辦公室) 伺服器櫃", brand: "Netgear GS748T-500", serial: "S/N:3H36957M80289", funding: "總部代購", status: "unscanned", scanned_by: "", scanned_at: "", notes: "" },
+      { code: "EL0139", alt_code: "EXP-0334-2023-000195-043", name: "手提電腦", category: "EL (ELECTRONIC)", location: "401(辦公室)", brand: "Lenovo IdeaPad 5 15ITL05", serial: "S/N: PF2IQPY3", funding: "LSG", status: "unscanned", scanned_by: "", scanned_at: "", notes: "電腦名稱:K018EL0139" },
+      { code: "TA0052", alt_code: "F25-4", name: "活動摺枱", category: "TA (TABLE)", location: "4樓/5樓中心範圍(流動)", brand: "", serial: "", funding: "LSG", status: "unscanned", scanned_by: "", scanned_at: "", notes: "" },
+      { code: "F25-0334-2026-0000007", alt_code: "", name: "ALTO TS108C 600W column PA 揚聲器", category: "AU (AUDIO)", location: "403(Band房)", brand: "ALTO", serial: "", funding: "Block Grant", status: "unscanned", scanned_by: "", scanned_at: "", notes: "" }
     ];
 
-    // 全局狀態
-    let assets = [];
+    // 全局狀態 (使用 var 確保與 window.assets 雲端同步無縫互通)
+    var assets = [];
+    var assetRequests = [];
+    var appSettings = { photoBaseUrl: "", photoExt: "jpg" };
     let currentOperator = "";
     let html5QrCode = null;
     let isCameraRunning = false;
     let recentScans = [];
     let scanThrottle = false; // 防重覆防抖開關
     let isAdminUnlocked = false; // 紀錄管理員狀態
+    let pendingAddPhotos = [];
+    let pendingCancelPhotos = [];
+    let isMyTaskListOpen = false;
 
     // 初始化應用程式
     document.addEventListener("DOMContentLoaded", () => {
       loadAssetsFromStorage();
+      loadRequestsAndSettings();
+      initDefaultDates();
       updateOperator();
       startCamera();
       updateDashboard();
+      populateCategoryFilter();
       renderTable();
+      renderAdminRequests();
+      renderAssigneeSummary();
     });
+
+    function initDefaultDates() {
+      const today = new Date().toISOString().split('T')[0];
+      const addDate = document.getElementById("reqAddDate");
+      const cancelDate = document.getElementById("reqCancelDate");
+      if (addDate) addDate.value = today;
+      if (cancelDate) cancelDate.value = today;
+    }
+
+    function loadRequestsAndSettings() {
+      try {
+        const savedReqs = localStorage.getItem("inventory_requests");
+        if (savedReqs) assetRequests = JSON.parse(savedReqs);
+      } catch (e) { assetRequests = []; }
+
+      try {
+        const savedSet = localStorage.getItem("inventory_settings");
+        if (savedSet) appSettings = JSON.parse(savedSet);
+      } catch (e) {}
+      syncPhotoSettingsUI();
+    }
+
+    function syncPhotoSettingsUI() {
+      const urlIn = document.getElementById("photoBaseUrlInput");
+      const extIn = document.getElementById("photoExtSelect");
+      if (urlIn && appSettings.photoBaseUrl !== undefined) urlIn.value = appSettings.photoBaseUrl;
+      if (extIn && appSettings.photoExt) extIn.value = appSettings.photoExt;
+    }
+
+    // 自訂對話框工具 (取代原生 alert / confirm)
+    function showAlert(title, message) {
+      const modal = document.getElementById("dialogModal");
+      document.getElementById("dialogTitle").innerText = title;
+      document.getElementById("dialogMessage").innerText = message;
+      document.getElementById("dialogCancelBtn").classList.add("hidden");
+      const confirmBtn = document.getElementById("dialogConfirmBtn");
+      confirmBtn.onclick = () => modal.classList.add("hidden");
+      modal.classList.remove("hidden");
+    }
+
+    function showConfirm(title, message, onConfirm) {
+      const modal = document.getElementById("dialogModal");
+      document.getElementById("dialogTitle").innerText = title;
+      document.getElementById("dialogMessage").innerText = message;
+      const cancelBtn = document.getElementById("dialogCancelBtn");
+      const confirmBtn = document.getElementById("dialogConfirmBtn");
+      cancelBtn.classList.remove("hidden");
+      cancelBtn.onclick = () => modal.classList.add("hidden");
+      confirmBtn.onclick = () => {
+        modal.classList.add("hidden");
+        onConfirm();
+      };
+      modal.classList.remove("hidden");
+    }
 
     // 讀取本地儲存
     function loadAssetsFromStorage() {
@@ -486,6 +1002,7 @@
     function saveAssetsToStorage(singleItem = null, isBulk = false) {
       localStorage.setItem("inventory_assets", JSON.stringify(assets));
       updateDashboard();
+      populateCategoryFilter();
       
       // 同步到 Firebase 雲端
       if (window.FirebaseAPI && window.FirebaseAPI.ready) {
@@ -503,6 +1020,12 @@
       const input = document.getElementById("operatorInput");
       currentOperator = input.value.trim();
       
+      // 同步填入註銷表單的申請人欄位
+      const cancelApp = document.getElementById("reqCancelApplicant");
+      if (cancelApp && currentOperator && !cancelApp.value) {
+        cancelApp.value = currentOperator;
+      }
+
       // 有輸入名字時取消紅色警告提示
       if (currentOperator) {
         input.classList.remove("border-rose-300", "animate-pulse", "placeholder-rose-400");
@@ -511,39 +1034,711 @@
         input.classList.add("border-rose-300", "animate-pulse", "placeholder-rose-400");
         input.classList.remove("border-slate-300");
       }
+
+      renderMyTaskCard();
+    }
+
+    // ==========================================
+    // 相片外型預覽 & Google Drive 連結自動轉換器
+    // ==========================================
+    function resolveAssetPhotoUrl(item) {
+      if (!item) return "";
+      if (item.photo_url && item.photo_url.trim()) {
+        const raw = item.photo_url.trim();
+        // 自動識別 Google Drive 分享連結並轉為可嵌入縮圖網址
+        const gdriveMatch = raw.match(/\/file\/d\/([a-zA-Z0-9_-]+)/) || raw.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+        if (gdriveMatch && gdriveMatch[1]) {
+          return `https://drive.google.com/thumbnail?id=${gdriveMatch[1]}&sz=w1000`;
+        }
+        return raw;
+      }
+      if (appSettings && appSettings.photoBaseUrl && appSettings.photoBaseUrl.trim()) {
+        let base = appSettings.photoBaseUrl.trim();
+        if (!base.endsWith("/")) base += "/";
+        const ext = appSettings.photoExt || "jpg";
+        return `${base}${encodeURIComponent(item.code)}.${ext}`;
+      }
+      return "";
+    }
+
+    function openItemPhotoByCode(code) {
+      const item = assets.find(a => a.code === code);
+      if (!item) return;
+      const url = resolveAssetPhotoUrl(item);
+      if (!url) {
+        showAlert("未設定相片", `物品 [${item.code}] 尚未設定相片連結或相片資料夾路徑。`);
+        return;
+      }
+      openRawPhotoModal(url, `[${item.code}] ${item.name}`);
+    }
+
+    function openRawPhotoModal(src, title) {
+      const modal = document.getElementById("photoPreviewModal");
+      const img = document.getElementById("photoModalImg");
+      const err = document.getElementById("photoModalError");
+      document.getElementById("photoModalTitle").innerText = title || "相片預覽";
+      err.classList.add("hidden");
+      img.classList.remove("hidden");
+      img.onerror = handlePhotoLoadError;
+      img.src = src;
+      modal.classList.remove("hidden");
+    }
+
+    function handlePhotoLoadError() {
+      document.getElementById("photoModalImg").classList.add("hidden");
+      document.getElementById("photoModalError").classList.remove("hidden");
+    }
+    window.handlePhotoLoadError = handlePhotoLoadError;
+
+    function closePhotoModal() {
+      document.getElementById("photoPreviewModal").classList.add("hidden");
+      const img = document.getElementById("photoModalImg");
+      img.onerror = null;
+      img.removeAttribute("src");
+    }
+
+    function savePhotoSettings() {
+      const base = document.getElementById("photoBaseUrlInput").value.trim();
+      const ext = document.getElementById("photoExtSelect").value;
+      appSettings = { photoBaseUrl: base, photoExt: ext };
+      localStorage.setItem("inventory_settings", JSON.stringify(appSettings));
+      if (window.FirebaseAPI && window.FirebaseAPI.ready) {
+        window.FirebaseAPI.saveSettings(appSettings);
+      }
+      renderTable();
+      renderMyTaskCard();
+      showAlert("設定已儲存", base ? `已啟用編號相片自動配對：${base}{編號}.${ext}` : "已清除相片資料夾前綴設定。");
+    }
+
+    // ==========================================
+    // 分派同事點存任務模組
+    // ==========================================
+    function updateAssignableHint() {
+      const catSelect = document.getElementById("assignCategorySelect");
+      const hint = document.getElementById("assignAvailableHint");
+      if (!catSelect || !hint) return;
+      const cat = catSelect.value;
+      const available = assets.filter(a =>
+        a.status === "unscanned" &&
+        (!a.assigned_to || !a.assigned_to.trim()) &&
+        (cat === "all" || a.category === cat)
+      );
+      hint.innerText = `目前未點存且未分派件數：${available.length} 件`;
+    }
+
+    function assignTasksToColleague() {
+      const cat = document.getElementById("assignCategorySelect").value;
+      const count = parseInt(document.getElementById("assignCountInput").value, 10);
+      const colleague = document.getElementById("assignColleagueInput").value.trim();
+
+      if (!colleague) {
+        showAlert("請輸入同事姓名", "請填寫負責點存的同事姓名（如：阿強）。");
+        return;
+      }
+      if (!count || count <= 0) {
+        showAlert("件數無效", "請輸入大於 0 的分派件數。");
+        return;
+      }
+
+      const candidates = assets.filter(a =>
+        a.status === "unscanned" &&
+        (!a.assigned_to || !a.assigned_to.trim()) &&
+        (cat === "all" || a.category === cat)
+      );
+
+      if (candidates.length === 0) {
+        showAlert("無可分派項目", "該分類下目前沒有「未點存且未分派」的物資。");
+        return;
+      }
+
+      const toAssign = candidates.slice(0, count);
+      toAssign.forEach(item => { item.assigned_to = colleague; });
+
+      saveAssetsToStorage(null, true);
+      renderTable();
+      renderAssigneeSummary();
+      renderMyTaskCard();
+      updateAssignableHint();
+      showAlert("分派成功", `已成功將 ${toAssign.length} 件【${cat === 'all' ? '不限分類' : cat}】物資分派給「${colleague}」！`);
+    }
+
+    function unassignColleague(colleagueName) {
+      showConfirm("取消分派", `確定要移除「${colleagueName}」名下的派工標記嗎？（已點存的紀錄不會受影響）`, () => {
+        assets.forEach(a => {
+          if (a.assigned_to === colleagueName) a.assigned_to = "";
+        });
+        saveAssetsToStorage(null, true);
+        renderTable();
+        renderAssigneeSummary();
+        renderMyTaskCard();
+        updateAssignableHint();
+      });
+    }
+
+    function clearAllAssignments() {
+      showConfirm("清空所有派工", "確定要清空全部同事的派工標記嗎？", () => {
+        assets.forEach(a => { a.assigned_to = ""; });
+        saveAssetsToStorage(null, true);
+        renderTable();
+        renderAssigneeSummary();
+        renderMyTaskCard();
+        updateAssignableHint();
+      });
+    }
+
+    function renderAssigneeSummary() {
+      const container = document.getElementById("assignee-summary-list");
+      if (!container) return;
+
+      const groups = {};
+      assets.forEach(a => {
+        if (a.status === "deleted" || !a.assigned_to || !a.assigned_to.trim()) return;
+        const person = a.assigned_to.trim();
+        if (!groups[person]) groups[person] = { total: 0, scanned: 0, cats: new Set() };
+        groups[person].total++;
+        if (a.status === "scanned") groups[person].scanned++;
+        if (a.category) groups[person].cats.add(a.category.split(" ")[0]);
+      });
+
+      const names = Object.keys(groups);
+      if (names.length === 0) {
+        container.innerHTML = `<p class="text-slate-400 py-6 text-center">尚未分派任何任務</p>`;
+        return;
+      }
+
+      container.innerHTML = names.map(name => {
+        const g = groups[name];
+        const pct = Math.round((g.scanned / g.total) * 100);
+        const safeName = name.replace(/'/g, "\\'");
+        return `
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+            <div class="flex justify-between items-center mb-1.5">
+              <div>
+                <span class="font-bold text-slate-800">${name}</span>
+                <span class="text-[10px] text-slate-500 ml-1">(${[...g.cats].join(", ")})</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <span class="font-semibold text-brand-600">${g.scanned} / ${g.total} 件 (${pct}%)</span>
+                <button onclick="unassignColleague('${safeName}')" class="text-rose-500 hover:text-rose-700 text-[11px]">移除</button>
+              </div>
+            </div>
+            <div class="w-full bg-slate-200 rounded-full h-1.5 overflow-hidden">
+              <div class="bg-brand-600 h-1.5 rounded-full" style="width:${pct}%"></div>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function toggleMyTaskList() {
+      isMyTaskListOpen = !isMyTaskListOpen;
+      document.getElementById("my-task-list-wrap").classList.toggle("hidden", !isMyTaskListOpen);
+      document.getElementById("my-task-toggle-btn").innerText = isMyTaskListOpen ? "收起清單" : "查看清單";
+    }
+
+    function renderMyTaskCard() {
+      const card = document.getElementById("my-task-card");
+      if (!card) return;
+      if (!currentOperator) {
+        card.classList.add("hidden");
+        return;
+      }
+
+      const myItems = assets.filter(a =>
+        a.status !== "deleted" &&
+        a.assigned_to &&
+        a.assigned_to.trim().toLowerCase() === currentOperator.toLowerCase()
+      );
+
+      if (myItems.length === 0) {
+        card.classList.add("hidden");
+        return;
+      }
+
+      card.classList.remove("hidden");
+      const done = myItems.filter(a => a.status === "scanned").length;
+      const total = myItems.length;
+      const left = total - done;
+      const pct = Math.round((done / total) * 100);
+
+      document.getElementById("my-task-name").innerText = currentOperator;
+      document.getElementById("my-task-done").innerText = done;
+      document.getElementById("my-task-total").innerText = total;
+      document.getElementById("my-task-left").innerText = left;
+      document.getElementById("my-task-bar").style.width = pct + "%";
+
+      // 未點存排前面方便同事搵
+      const sorted = [...myItems].sort((a, b) => (a.status === "scanned" ? 1 : -1));
+      const wrap = document.getElementById("my-task-list-wrap");
+      wrap.innerHTML = sorted.map(item => {
+        const hasPhoto = Boolean(resolveAssetPhotoUrl(item));
+        const safeCode = item.code.replace(/'/g, "\\'");
+        const badge = item.status === "scanned"
+          ? `<span class="text-emerald-600 font-bold">✓ 已點存</span>`
+          : `<span class="text-amber-600 font-semibold">待點存</span>`;
+        return `
+          <div class="py-2 flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5">
+                <span class="font-mono font-bold text-indigo-950">${item.code}</span>
+                <span class="font-medium text-slate-800 truncate">${item.name}</span>
+              </div>
+              ${item.location ? `<div class="text-[10px] text-slate-500">位置：${item.location}</div>` : ''}
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              ${hasPhoto ? `<button type="button" onclick="openItemPhotoByCode('${safeCode}')" class="px-2 py-0.5 bg-white border border-indigo-200 rounded text-[11px] text-indigo-600 font-medium">🖼️ 相片</button>` : ''}
+              ${badge}
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    // ==========================================
+    // 月結新增／註銷物品申請 & 相片自動壓縮模組
+    // ==========================================
+    function switchReqSubtab(mode) {
+      const btnAdd = document.getElementById("req-subtab-add");
+      const btnCancel = document.getElementById("req-subtab-cancel");
+      const formAdd = document.getElementById("form-req-add");
+      const formCancel = document.getElementById("form-req-cancel");
+
+      if (mode === "add") {
+        formAdd.classList.remove("hidden");
+        formCancel.classList.add("hidden");
+        btnAdd.className = "px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-brand-600 shadow-sm transition-all";
+        btnCancel.className = "px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-800 transition-all";
+      } else {
+        formAdd.classList.add("hidden");
+        formCancel.classList.remove("hidden");
+        btnCancel.className = "px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-rose-600 shadow-sm transition-all";
+        btnAdd.className = "px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-800 transition-all";
+        if (currentOperator) {
+          document.getElementById("reqCancelApplicant").value = currentOperator;
+        }
+      }
+    }
+
+    function autoFillCancelName() {
+      const code = document.getElementById("reqCancelCode").value.trim().toUpperCase();
+      if (!code) return;
+      const found = assets.find(a => a.status !== "deleted" && (a.code.toUpperCase() === code || (a.alt_code && a.alt_code.toUpperCase().includes(code))));
+      if (found) {
+        document.getElementById("reqCancelName").value = found.name;
+      }
+    }
+
+    // 使用 HTML5 Canvas 自動壓縮相片至 ~45KB，避免爆 Firebase 容量
+    function compressImageFile(file, maxWidth = 720, quality = 0.65) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const img = new Image();
+          img.onload = () => {
+            let w = img.width;
+            let h = img.height;
+            if (w > maxWidth) {
+              h = Math.round((h * maxWidth) / w);
+              w = maxWidth;
+            }
+            const canvas = document.createElement("canvas");
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext("2d");
+            ctx.drawImage(img, 0, 0, w, h);
+            resolve(canvas.toDataURL("image/jpeg", quality));
+          };
+          img.onerror = reject;
+          img.src = e.target.result;
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function handleReqPhotoSelect(event, mode) {
+      const files = Array.from(event.target.files || []);
+      if (files.length === 0) return;
+      const targetArr = mode === "add" ? pendingAddPhotos : pendingCancelPhotos;
+
+      if (targetArr.length + files.length > 3) {
+        showAlert("相片數量上限", "每宗申請最多可附加 3 張相片。");
+        event.target.value = "";
+        return;
+      }
+
+      for (const f of files) {
+        try {
+          const compressed = await compressImageFile(f);
+          targetArr.push(compressed);
+        } catch (err) {
+          console.warn("壓縮相片失敗:", err);
+        }
+      }
+      event.target.value = "";
+      renderReqPhotoPreviews(mode);
+    }
+
+    function removePendingPhoto(mode, idx) {
+      if (mode === "add") pendingAddPhotos.splice(idx, 1);
+      else pendingCancelPhotos.splice(idx, 1);
+      renderReqPhotoPreviews(mode);
+    }
+
+    function renderReqPhotoPreviews(mode) {
+      const arr = mode === "add" ? pendingAddPhotos : pendingCancelPhotos;
+      const wrap = document.getElementById(mode === "add" ? "reqAddPhotoPreview" : "reqCancelPhotoPreview");
+      wrap.innerHTML = arr.map((src, i) => `
+        <div class="relative w-16 h-16 rounded-lg overflow-hidden border border-slate-200 group">
+          <img src="${src}" class="w-full h-full object-cover cursor-pointer" onclick="openRawPhotoModal('${src}', '申請附件預覽')">
+          <button type="button" onclick="removePendingPhoto('${mode}', ${i})" class="absolute top-0.5 right-0.5 bg-slate-900/75 text-white rounded-full w-4 h-4 text-[10px] leading-none flex items-center justify-center">&times;</button>
+        </div>
+      `).join("");
+    }
+
+    function requireOperatorName() {
+      if (!currentOperator) {
+        playSound("error");
+        showAlert("⚠️ 請先輸入姓名", "請先在右上角輸入您的姓名，方可提交新增或註銷申請。");
+        document.getElementById("operatorInput").focus();
+        return false;
+      }
+      return true;
+    }
+
+    function submitAddRequest(e) {
+      e.preventDefault();
+      if (!requireOperatorName()) return;
+      if (pendingAddPhotos.length === 0) {
+        showAlert("請附加相片", "新增物品請最少拍攝或上傳 1 張相片以便管理員核對。");
+        return;
+      }
+
+      const reqObj = {
+        id: "REQ_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+        type: "add",
+        status: "pending",
+        applicant: currentOperator,
+        item_name: document.getElementById("reqAddName").value.trim(),
+        crm_code: document.getElementById("reqAddCrm").value.trim().toUpperCase(),
+        brand: document.getElementById("reqAddBrand").value.trim(),
+        serial: document.getElementById("reqAddSerial").value.trim(),
+        funding: document.getElementById("reqAddFunding").value.trim(),
+        action_date: document.getElementById("reqAddDate").value,
+        photos: [...pendingAddPhotos],
+        created_at: new Date().toISOString()
+      };
+
+      assetRequests.unshift(reqObj);
+      localStorage.setItem("inventory_requests", JSON.stringify(assetRequests));
+      if (window.FirebaseAPI && window.FirebaseAPI.ready) {
+        window.FirebaseAPI.saveRequest(reqObj);
+      }
+
+      e.target.reset();
+      initDefaultDates();
+      pendingAddPhotos = [];
+      renderReqPhotoPreviews("add");
+      renderAdminRequests();
+      playSound("success");
+      showAlert("已提交申請", "新增物品申請已成功送出！管理員月結處理後會正式編入資產表。");
+    }
+
+    function submitCancelRequest(e) {
+      e.preventDefault();
+      if (!requireOperatorName()) return;
+
+      const reqObj = {
+        id: "REQ_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+        type: "cancel",
+        status: "pending",
+        applicant: document.getElementById("reqCancelApplicant").value.trim() || currentOperator,
+        asset_code: document.getElementById("reqCancelCode").value.trim().toUpperCase(),
+        item_name: document.getElementById("reqCancelName").value.trim(),
+        reason: document.getElementById("reqCancelReason").value.trim(),
+        action_date: document.getElementById("reqCancelDate").value,
+        photos: [...pendingCancelPhotos],
+        created_at: new Date().toISOString()
+      };
+
+      assetRequests.unshift(reqObj);
+      localStorage.setItem("inventory_requests", JSON.stringify(assetRequests));
+      if (window.FirebaseAPI && window.FirebaseAPI.ready) {
+        window.FirebaseAPI.saveRequest(reqObj);
+      }
+
+      e.target.reset();
+      initDefaultDates();
+      document.getElementById("reqCancelApplicant").value = currentOperator;
+      pendingCancelPhotos = [];
+      renderReqPhotoPreviews("cancel");
+      renderAdminRequests();
+      playSound("success");
+      showAlert("已提交申請", "註銷物品申請已成功送出！交由管理員月結跟進。");
+    }
+
+    function toggleRequestProcessed(reqId) {
+      const req = assetRequests.find(r => r.id === reqId);
+      if (!req) return;
+      req.status = req.status === "processed" ? "pending" : "processed";
+      localStorage.setItem("inventory_requests", JSON.stringify(assetRequests));
+      if (window.FirebaseAPI && window.FirebaseAPI.ready) {
+        window.FirebaseAPI.saveRequest(req);
+      }
+      renderAdminRequests();
+    }
+
+    function deleteSingleRequest(reqId) {
+      showConfirm("刪除並釋放空間", "確定要永久刪除此筆申請及附帶相片以釋放雲端空間嗎？", () => {
+        assetRequests = assetRequests.filter(r => r.id !== reqId);
+        localStorage.setItem("inventory_requests", JSON.stringify(assetRequests));
+        if (window.FirebaseAPI && window.FirebaseAPI.ready) {
+          window.FirebaseAPI.deleteRequest(reqId);
+        }
+        renderAdminRequests();
+      });
+    }
+
+    function clearProcessedRequests() {
+      const processed = assetRequests.filter(r => r.status === "processed");
+      if (processed.length === 0) {
+        showAlert("無已處理項目", "目前沒有標記為「已處理」的申請單可供清理。請先將已完成入帳的申請標記為「已處理」。");
+        return;
+      }
+      showConfirm("批次釋放雲端空間", `確定要永久刪除全部 ${processed.length} 筆「已處理」的申請紀錄及相片嗎？`, () => {
+        processed.forEach(r => {
+          if (window.FirebaseAPI && window.FirebaseAPI.ready) {
+            window.FirebaseAPI.deleteRequest(r.id);
+          }
+        });
+        assetRequests = assetRequests.filter(r => r.status !== "processed");
+        localStorage.setItem("inventory_requests", JSON.stringify(assetRequests));
+        renderAdminRequests();
+        showAlert("空間已釋放", `已成功清理 ${processed.length} 筆申請及附帶相片！`);
+      });
+    }
+
+    function renderAdminRequests() {
+      const listEl = document.getElementById("admin-requests-list");
+      const kbEl = document.getElementById("req-storage-kb");
+      const badgePc = document.getElementById("req-pending-badge-pc");
+
+      const approxKb = Math.round((JSON.stringify(assetRequests).length) / 1024);
+      if (kbEl) kbEl.innerText = `${approxKb.toLocaleString()} KB`;
+
+      const pendingCount = assetRequests.filter(r => r.status !== "processed").length;
+      if (badgePc) {
+        badgePc.innerText = pendingCount;
+        badgePc.classList.toggle("hidden", !isAdminUnlocked || pendingCount === 0);
+      }
+
+      if (!listEl) return;
+      if (assetRequests.length === 0) {
+        listEl.innerHTML = `<p class="text-slate-400 py-4 text-center">目前沒有待處理的新增或註銷申請</p>`;
+        return;
+      }
+
+      listEl.innerHTML = assetRequests.map(r => {
+        const isAdd = r.type === "add";
+        const isDone = r.status === "processed";
+        const typeBadge = isAdd
+          ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-100 text-indigo-700">➕ 新增物品</span>`
+          : `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-700">🗑️ 註銷物品</span>`;
+        const statusBadge = isDone
+          ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 text-emerald-700">✓ 已處理</span>`
+          : `<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-100 text-amber-700">待處理</span>`;
+
+        const detailHtml = isAdd
+          ? `CRM編號：<b class="font-mono">${r.crm_code || '-'}</b> · 經費：${r.funding || '-'} · 收貨日：${r.action_date || '-'}${r.brand ? ` · 型號：${r.brand}` : ''}${r.serial ? ` · S/N：${r.serial}` : ''}`
+          : `物品編號：<b class="font-mono">${r.asset_code || '-'}</b> · 註銷原因：${r.reason || '-'} · 註銷日：${r.action_date || '-'}`;
+
+        const photosHtml = (r.photos && r.photos.length > 0)
+          ? `<div class="flex gap-2 mt-2">${r.photos.map((src, idx) => `
+              <img src="${src}" onclick="openRawPhotoModal('${src}', '${(r.item_name || '申請相片').replace(/'/g, "\\'")} (${idx + 1})')" class="w-12 h-12 rounded-lg object-cover border border-slate-200 cursor-pointer hover:opacity-80">
+            `).join("")}</div>`
+          : "";
+
+        return `
+          <div class="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${isDone ? 'opacity-60' : ''}">
+            <div class="space-y-1">
+              <div class="flex flex-wrap items-center gap-1.5">
+                ${typeBadge}
+                ${statusBadge}
+                <span class="font-bold text-slate-900">${r.item_name || ''}</span>
+                <span class="text-slate-500">（申請人：${r.applicant || '-'}）</span>
+              </div>
+              <div class="text-[11px] text-slate-600">${detailHtml}</div>
+              ${photosHtml}
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <button type="button" onclick="toggleRequestProcessed('${r.id}')" class="px-2.5 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-50 font-semibold text-slate-700">
+                ${isDone ? '標為待處理' : '✓ 標記已處理'}
+              </button>
+              <button type="button" onclick="deleteSingleRequest('${r.id}')" class="px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 font-semibold">
+                刪除釋放空間
+              </button>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    async function exportRequestsToExcel() {
+      if (assetRequests.length === 0) {
+        showAlert("無資料匯出", "目前沒有任何新增或註銷申請紀錄。");
+        return;
+      }
+      const rows = assetRequests.map(r => ({
+        "申請類別": r.type === "add" ? "新增物品" : "註銷物品",
+        "處理狀態": r.status === "processed" ? "已處理" : "待處理",
+        "申請人": r.applicant || "",
+        "物品名稱": r.item_name || "",
+        "物品編號(註銷)": r.asset_code || "",
+        "CRM財政編號(新增)": r.crm_code || "",
+        "牌子及型號": r.brand || "",
+        "S/N機身號碼": r.serial || "",
+        "經費來源": r.funding || "",
+        "收貨/註銷日期": r.action_date || "",
+        "註銷原因": r.reason || "",
+        "附帶相片數": r.photos ? r.photos.length : 0,
+        "提交時間": r.created_at ? r.created_at.replace("T", " ").slice(0, 19) : ""
+      }));
+      const dateStr = new Date().toISOString().split('T')[0];
+      await exportStyledWorkbook(rows, "月結新增及註銷申請", `月結新增及註銷申請_${dateStr}.xlsx`, "處理狀態");
     }
     
     // ==========================================
-    // 管理員解鎖邏輯
+    // 管理員 Firebase 電郵驗證與權限切換邏輯
     // ==========================================
+    function applyAdminAuthState(unlocked, email = "") {
+      isAdminUnlocked = unlocked;
+      const adminElements = document.querySelectorAll(".admin-only");
+      const loginBtn = document.getElementById("adminLoginBtn");
+      const activeBadge = document.getElementById("adminActiveBadge");
+      const emailDisplay = document.getElementById("adminEmailDisplay");
+
+      if (unlocked) {
+        adminElements.forEach(el => el.classList.remove("hidden"));
+        loginBtn.classList.add("hidden");
+        activeBadge.classList.remove("hidden");
+        activeBadge.classList.add("flex");
+        emailDisplay.innerText = email || "預覽管理員";
+        renderAdminRequests();
+        renderAssigneeSummary();
+        updateAssignableHint();
+      } else {
+        adminElements.forEach(el => el.classList.add("hidden"));
+        loginBtn.classList.remove("hidden");
+        activeBadge.classList.add("hidden");
+        activeBadge.classList.remove("flex");
+        // 若管理員登出時正處於後台頁面，自動切回掃描頁
+        switchTab("scan");
+      }
+    }
+    window.applyAdminAuthState = applyAdminAuthState;
+
     function openAdminModal() {
       document.getElementById("adminModal").classList.remove("hidden");
-      document.getElementById("adminPin").value = "";
+      document.getElementById("adminPassword").value = "";
       document.getElementById("adminErrorMsg").classList.add("hidden");
-      setTimeout(() => document.getElementById("adminPin").focus(), 100);
+
+      const isRealFirebase = window.FirebaseAPI && window.FirebaseAPI.requireEmailAuth;
+      const previewNotice = document.getElementById("adminPreviewNotice");
+      const emailInput = document.getElementById("adminEmail");
+      const passInput = document.getElementById("adminPassword");
+
+      if (isRealFirebase) {
+        previewNotice.classList.add("hidden");
+        emailInput.required = true;
+        passInput.required = true;
+        setTimeout(() => emailInput.focus(), 100);
+      } else {
+        previewNotice.classList.remove("hidden");
+        emailInput.required = false;
+        passInput.required = false;
+      }
     }
 
     function closeAdminModal() {
       document.getElementById("adminModal").classList.add("hidden");
     }
 
-    function verifyAdmin() {
-      const pin = document.getElementById("adminPin").value;
-      if (pin === "8888") {
-        isAdminUnlocked = true;
-        
-        // 顯示被隱藏的選單
-        const adminElements = document.querySelectorAll(".admin-only");
-        adminElements.forEach(el => el.classList.remove("hidden"));
-        
-        // 隱藏登入按鈕
-        document.getElementById("adminLoginBtn").classList.add("hidden");
-        
+    function translateFirebaseAuthError(code) {
+      switch (code) {
+        case "auth/invalid-credential":
+        case "auth/wrong-password":
+        case "auth/user-not-found":
+          return "電郵或密碼不正確，請確認已在 Firebase 後台建立此管理員帳戶。";
+        case "auth/invalid-email":
+          return "電郵格式不正確。";
+        case "auth/too-many-requests":
+          return "嘗試失敗次數過多，系統已暫時鎖定防禦爆破攻擊，請稍後再試。";
+        default:
+          return "登入驗證失敗，請檢查網絡連線或 Firebase Authentication 設定。";
+      }
+    }
+
+    async function verifyAdmin(e) {
+      if (e) e.preventDefault();
+      const email = document.getElementById("adminEmail").value.trim();
+      const password = document.getElementById("adminPassword").value;
+      const errEl = document.getElementById("adminErrorMsg");
+      const submitBtn = document.getElementById("adminSubmitBtn");
+
+      const isRealFirebase = window.FirebaseAPI && window.FirebaseAPI.requireEmailAuth;
+      if (!isRealFirebase) {
+        // 本機沙盒預覽模式（未填 Firebase API Key 時方便預覽畫面）
+        applyAdminAuthState(true, email || "本機預覽模式");
         closeAdminModal();
+        return;
+      }
+
+      errEl.classList.add("hidden");
+      submitBtn.disabled = true;
+      submitBtn.innerText = "驗證中...";
+
+      try {
+        const user = await window.FirebaseAPI.loginAdmin(email, password);
+        applyAdminAuthState(true, user.email);
+        closeAdminModal();
+      } catch (err) {
+        errEl.innerText = translateFirebaseAuthError(err.code);
+        errEl.classList.remove("hidden");
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.innerText = "登入並解鎖";
+      }
+    }
+
+    async function sendAdminResetEmail() {
+      const email = document.getElementById("adminEmail").value.trim();
+      const isRealFirebase = window.FirebaseAPI && window.FirebaseAPI.requireEmailAuth;
+      if (!isRealFirebase) {
+        showAlert("本機預覽提示", "連接正式 Firebase 後，輸入管理員電郵並點擊此處即可收取重設密碼信件。");
+        return;
+      }
+      if (!email) {
+        const errEl = document.getElementById("adminErrorMsg");
+        errEl.innerText = "請先在上方輸入管理員電郵，再點擊「忘記密碼？」。";
+        errEl.classList.remove("hidden");
+        return;
+      }
+      try {
+        await window.FirebaseAPI.resetPassword(email);
+        closeAdminModal();
+        showAlert("重設電郵已發送", `系統已將密碼重設連結發送至 ${email}，請查閱收件匣（及垃圾郵件匣）。`);
+      } catch (err) {
+        const errEl = document.getElementById("adminErrorMsg");
+        errEl.innerText = translateFirebaseAuthError(err.code);
+        errEl.classList.remove("hidden");
+      }
+    }
+
+    async function logoutAdmin() {
+      if (window.FirebaseAPI && window.FirebaseAPI.requireEmailAuth) {
+        await window.FirebaseAPI.logoutAdmin();
       } else {
-        document.getElementById("adminErrorMsg").classList.remove("hidden");
-        document.getElementById("adminPin").value = "";
-        document.getElementById("adminPin").focus();
+        applyAdminAuthState(false, "");
       }
     }
 
@@ -568,42 +1763,49 @@
     // QR Code 掃描核心與音效震動反饋
     // ==========================================
     
-    // Web Audio 合成器（不需任何外部音檔）
-    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    // Web Audio 合成器（延遲初始化，避免瀏覽器自動播放限制報錯）
+    let audioCtx = null;
 
     function playSound(type) {
-      if (audioCtx.state === 'suspended') {
-        audioCtx.resume();
-      }
-      const osc = audioCtx.createOscillator();
-      const gain = audioCtx.createGain();
-      osc.connect(gain);
-      gain.connect(audioCtx.destination);
+      try {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextClass) return;
+        if (!audioCtx) audioCtx = new AudioContextClass();
+        if (audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
 
-      if (type === "success") {
-        // 清脆「嗶」聲
-        osc.frequency.setValueAtTime(880, audioCtx.currentTime); // A5
-        gain.gain.setValueAtTime(0.2, audioCtx.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.15);
-        osc.start(audioCtx.currentTime);
-        osc.stop(audioCtx.currentTime + 0.15);
-        if (navigator.vibrate) navigator.vibrate(80);
-      } else if (type === "warning") {
-        // 重複警告「嘟-嘟」
-        osc.frequency.setValueAtTime(440, audioCtx.currentTime);
-        gain.gain.setValueAtTime(0.25, audioCtx.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.3);
-        osc.start(audioCtx.currentTime);
-        osc.stop(audioCtx.currentTime + 0.3);
-        if (navigator.vibrate) navigator.vibrate([60, 50, 60]);
-      } else if (type === "error") {
-        // 錯誤低音
-        osc.frequency.setValueAtTime(220, audioCtx.currentTime);
-        gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.4);
-        osc.start(audioCtx.currentTime);
-        osc.stop(audioCtx.currentTime + 0.4);
-        if (navigator.vibrate) navigator.vibrate([150]);
+        if (type === "success") {
+          // 清脆「嗶」聲
+          osc.frequency.setValueAtTime(880, audioCtx.currentTime); // A5
+          gain.gain.setValueAtTime(0.2, audioCtx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.15);
+          osc.start(audioCtx.currentTime);
+          osc.stop(audioCtx.currentTime + 0.15);
+          if (navigator.vibrate) navigator.vibrate(80);
+        } else if (type === "warning") {
+          // 重複警告「嘟-嘟」
+          osc.frequency.setValueAtTime(440, audioCtx.currentTime);
+          gain.gain.setValueAtTime(0.25, audioCtx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.3);
+          osc.start(audioCtx.currentTime);
+          osc.stop(audioCtx.currentTime + 0.3);
+          if (navigator.vibrate) navigator.vibrate([60, 50, 60]);
+        } else if (type === "error") {
+          // 錯誤低音
+          osc.frequency.setValueAtTime(220, audioCtx.currentTime);
+          gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.4);
+          osc.start(audioCtx.currentTime);
+          osc.stop(audioCtx.currentTime + 0.4);
+          if (navigator.vibrate) navigator.vibrate([150]);
+        }
+      } catch (e) {
+        console.warn("音效播放略過:", e);
       }
     }
 
@@ -651,18 +1853,32 @@
       setTimeout(() => { scanThrottle = false; }, 1800); // 防抖 1.8 秒
 
       const code = decodedText.trim().toUpperCase();
-      processCodeVerification(code);
+      processCodeVerification(code, "camera");
     }
 
     function handleManualSubmit() {
-      const input = document.getElementById("manualCodeInput");
-      const code = input.value.trim().toUpperCase();
+      const codeInput = document.getElementById("manualCodeInput");
+      const reasonInput = document.getElementById("manualReasonInput");
+      const code = codeInput.value.trim().toUpperCase();
+      const reason = reasonInput.value.trim();
+
       if (!code) return;
-      processCodeVerification(code);
-      input.value = "";
+
+      if (!reason) {
+        playSound("error");
+        showFeedback("error", "⚠️ 請填寫原因", "手動輸入編號必須填寫原因（如：標籤破損）。");
+        reasonInput.classList.add("ring-2", "ring-rose-500");
+        setTimeout(() => reasonInput.classList.remove("ring-2", "ring-rose-500"), 2000);
+        reasonInput.focus();
+        return;
+      }
+
+      processCodeVerification(code, "manual", reason);
+      codeInput.value = "";
+      reasonInput.value = "";
     }
 
-    function processCodeVerification(code) {
+    function processCodeVerification(code, method = "camera", reason = "") {
       // 檢查是否已輸入姓名
       if (!currentOperator) {
         playSound("error");
@@ -677,21 +1893,38 @@
       const now = new Date();
       const timeString = `${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}:${now.getSeconds().toString().padStart(2, '0')}`;
       
-      const item = assets.find(a => a.code.toUpperCase() === code && a.status !== "deleted");
+      // 支援「主編號」或「總部 EXP/F25 副編號」雙向智能配對
+      const item = assets.find(a => {
+        if (a.status === "deleted") return false;
+        if (a.code && a.code.toUpperCase() === code) return true;
+        if (a.alt_code) {
+          const alts = a.alt_code.split(/[,\s/]+/).map(s => s.trim().toUpperCase());
+          if (alts.includes(code)) return true;
+        }
+        return false;
+      });
 
       if (!item) {
         // 情況 1: 無效編號 / Excel 內沒有
         playSound("error");
-        showFeedback("error", `查無此編號：${code}`, "清單內找不到對應的物資紀錄，請向管理員核對。");
+        showFeedback("error", `查無此編號：${code}`, "A05A 清單內找不到對應的物資紀錄（或該項目已註銷），請向管理員核對。");
         pushRecentScan(code, "查無此項目", "error", timeString);
         return;
       }
 
+      // 組合詳細核對資訊（位置、型號、S/N、電腦名稱），方便同事即場核對實物
+      const metaParts = [];
+      if (item.location) metaParts.push(`位置: ${item.location}`);
+      if (item.brand) metaParts.push(`型號: ${item.brand}`);
+      if (item.serial) metaParts.push(`S/N: ${item.serial}`);
+      if (item.notes) metaParts.push(`${item.notes}`);
+      const metaInfo = metaParts.length > 0 ? ` ｜ ${metaParts.join(" · ")}` : "";
+
       if (item.status === "scanned") {
         // 情況 2: 重複掃描
         playSound("warning");
-        showFeedback("warning", `重複點存：${item.name}`, `此項目已由 [${item.scanned_by}] 於 ${item.scanned_at} 點存，無需重複記錄。`);
-        pushRecentScan(item.code, `${item.name} (已點存)`, "warning", timeString);
+        showFeedback("warning", `重複點存：[${item.code}] ${item.name}`, `已由 [${item.scanned_by}] 於 ${item.scanned_at} 點存${metaInfo}`, item);
+        pushRecentScan(item.code, `${item.name} (重複)`, "warning", timeString);
         return;
       }
 
@@ -699,20 +1932,25 @@
       item.status = "scanned";
       item.scanned_by = currentOperator;
       item.scanned_at = `${now.toISOString().split('T')[0]} ${timeString}`;
+      item.scan_method = method;
+      item.manual_reason = reason;
       
       playSound("success");
-      showFeedback("success", `成功點存：${item.name}`, `編號 ${item.code} 已記錄完成！操作人：${currentOperator}`);
+      showFeedback("success", `成功點存：[${item.code}] ${item.name}`, `操作人：${currentOperator}${metaInfo}`, item);
       pushRecentScan(item.code, item.name, "success", timeString);
 
       saveAssetsToStorage(item);
       renderTable();
+      renderMyTaskCard();
+      renderAssigneeSummary();
     }
 
-    function showFeedback(type, title, detail) {
+    function showFeedback(type, title, detail, item = null) {
       const box = document.getElementById("scan-feedback");
       const icon = document.getElementById("feedback-icon");
       const t = document.getElementById("feedback-title");
       const d = document.getElementById("feedback-detail");
+      const photoBtn = document.getElementById("feedback-photo-btn");
 
       box.classList.remove("hidden", "bg-emerald-50", "border-emerald-200", "bg-amber-50", "border-amber-200", "bg-rose-50", "border-rose-200");
       
@@ -735,6 +1973,16 @@
 
       t.innerText = title;
       d.innerText = detail;
+
+      if (photoBtn) {
+        const photoUrl = item ? resolveAssetPhotoUrl(item) : "";
+        if (photoUrl) {
+          photoBtn.classList.remove("hidden");
+          photoBtn.onclick = () => openItemPhotoByCode(item.code);
+        } else {
+          photoBtn.classList.add("hidden");
+        }
+      }
     }
 
     function pushRecentScan(code, title, type, time) {
@@ -765,18 +2013,45 @@
     // 物資表格清單與 CRUD 模組
     // ==========================================
 
+    function populateCategoryFilter() {
+      const select = document.getElementById("categoryFilter");
+      const assignSelect = document.getElementById("assignCategorySelect");
+      const categories = [...new Set(assets.filter(a => a.status !== "deleted" && a.category).map(a => a.category))];
+
+      if (select) {
+        const currentVal = select.value;
+        select.innerHTML = `<option value="all">所有分類 (${categories.length})</option>` +
+          categories.map(c => `<option value="${c}">${c}</option>`).join("");
+        if (categories.includes(currentVal)) select.value = currentVal;
+      }
+
+      if (assignSelect) {
+        const curAssign = assignSelect.value;
+        assignSelect.innerHTML = `<option value="all">所有分類</option>` +
+          categories.map(c => `<option value="${c}">${c}</option>`).join("");
+        if (categories.includes(curAssign)) assignSelect.value = curAssign;
+        updateAssignableHint();
+      }
+    }
+
     function renderTable() {
       const search = document.getElementById("searchInput").value.toLowerCase();
       const statusFilter = document.getElementById("statusFilter").value;
+      const categoryFilterEl = document.getElementById("categoryFilter");
+      const categoryFilter = categoryFilterEl ? categoryFilterEl.value : "all";
       const tbody = document.getElementById("asset-table-body");
 
       const filtered = assets.filter(item => {
         if (item.status === "deleted") return false;
-        const matchesSearch = item.code.toLowerCase().includes(search) || 
-                              item.name.toLowerCase().includes(search) || 
-                              (item.category && item.category.toLowerCase().includes(search));
+        const searchableText = [
+          item.code, item.alt_code, item.name, item.category,
+          item.location, item.brand, item.serial, item.notes, item.assigned_to
+        ].filter(Boolean).join(" ").toLowerCase();
+
+        const matchesSearch = !search || searchableText.includes(search);
         const matchesStatus = (statusFilter === "all") || (item.status === statusFilter);
-        return matchesSearch && matchesStatus;
+        const matchesCat = (categoryFilter === "all") || (item.category === categoryFilter);
+        return matchesSearch && matchesStatus && matchesCat;
       });
 
       if (filtered.length === 0) {
@@ -790,21 +2065,36 @@
           ? `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 text-emerald-800">已點存</span>`
           : `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-slate-100 text-slate-600">未點存</span>`;
 
+        const assignBadge = item.assigned_to
+          ? `<div class="mt-1"><span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-indigo-50 text-indigo-700">🎯 派給: ${item.assigned_to}</span></div>`
+          : "";
+
+        const hasPhoto = Boolean(resolveAssetPhotoUrl(item));
+        const safeCodeAttr = item.code.replace(/'/g, "\\'");
+
         return `
           <tr class="hover:bg-slate-50 transition-colors">
-            <td class="p-3 font-mono font-semibold text-slate-800">${item.code}</td>
-            <td class="p-3">
-              <div class="font-medium text-slate-900">${item.name}</div>
-              ${item.location ? `<div class="text-[10px] text-slate-400">${item.location}</div>` : ''}
+            <td class="p-3 align-top">
+              <div class="font-mono font-bold text-slate-800">${item.code}</div>
+              ${item.alt_code ? `<div class="font-mono text-[10px] text-indigo-500 mt-0.5 break-all">${item.alt_code}</div>` : ''}
             </td>
-            <td class="p-3 hidden sm:table-cell text-slate-600">${item.category || '-'}</td>
-            <td class="p-3">${statusBadge}</td>
-            <td class="p-3 hidden md:table-cell text-slate-500">
+            <td class="p-3 align-top">
+              <div class="font-medium text-slate-900">${item.name}</div>
+              ${(item.brand || item.serial) ? `<div class="text-[10px] text-slate-500 mt-0.5">${[item.brand, item.serial].filter(Boolean).join(" · ")}</div>` : ''}
+              ${item.notes ? `<div class="text-[10px] text-amber-700 bg-amber-50 inline-block px-1.5 py-0.5 rounded mt-1">${item.notes}</div>` : ''}
+            </td>
+            <td class="p-3 hidden sm:table-cell align-top">
+              <div class="text-slate-700 font-medium">${item.category || '-'}</div>
+              ${item.location ? `<div class="text-[10px] text-slate-400 mt-0.5">${item.location}</div>` : ''}
+            </td>
+            <td class="p-3 align-top">${statusBadge}${assignBadge}</td>
+            <td class="p-3 hidden md:table-cell align-top text-slate-500">
               ${isScanned ? `${item.scanned_by}<br><span class="text-[10px] text-slate-400">${item.scanned_at}</span>` : '-'}
             </td>
-            <td class="p-3 text-right">
-              <button onclick="openEditModal('${item.code}')" class="text-brand-600 hover:text-brand-800 font-medium mr-2">修改</button>
-              <button onclick="deleteItem('${item.code}')" class="text-rose-500 hover:text-rose-700 font-medium">刪除</button>
+            <td class="p-3 text-right align-top whitespace-nowrap">
+              ${hasPhoto ? `<button onclick="openItemPhotoByCode('${safeCodeAttr}')" class="text-indigo-600 hover:text-indigo-800 font-medium mr-2">🖼️ 相片</button>` : ''}
+              <button onclick="openEditModal('${safeCodeAttr}')" class="text-brand-600 hover:text-brand-800 font-medium mr-2">修改</button>
+              <button onclick="deleteItem('${safeCodeAttr}')" class="text-rose-500 hover:text-rose-700 font-medium">刪除</button>
             </td>
           </tr>
         `;
@@ -816,10 +2106,15 @@
       document.getElementById("editOriginalCode").value = "";
       document.getElementById("modalCode").value = "";
       document.getElementById("modalCode").disabled = false;
+      document.getElementById("modalAltCode").value = "";
       document.getElementById("modalName").value = "";
       document.getElementById("modalCategory").value = "";
       document.getElementById("modalLocation").value = "";
+      document.getElementById("modalBrand").value = "";
+      document.getElementById("modalSerial").value = "";
       document.getElementById("modalNotes").value = "";
+      document.getElementById("modalAssignedTo").value = "";
+      document.getElementById("modalPhotoUrl").value = "";
       document.getElementById("itemModal").classList.remove("hidden");
     }
 
@@ -831,10 +2126,15 @@
       document.getElementById("editOriginalCode").value = item.code;
       document.getElementById("modalCode").value = item.code;
       document.getElementById("modalCode").disabled = true; // 主鍵編號不可直接竄改
+      document.getElementById("modalAltCode").value = item.alt_code || "";
       document.getElementById("modalName").value = item.name;
       document.getElementById("modalCategory").value = item.category || "";
       document.getElementById("modalLocation").value = item.location || "";
+      document.getElementById("modalBrand").value = item.brand || "";
+      document.getElementById("modalSerial").value = item.serial || "";
       document.getElementById("modalNotes").value = item.notes || "";
+      document.getElementById("modalAssignedTo").value = item.assigned_to || "";
+      document.getElementById("modalPhotoUrl").value = item.photo_url || "";
       document.getElementById("itemModal").classList.remove("hidden");
     }
 
@@ -846,34 +2146,50 @@
       e.preventDefault();
       const origCode = document.getElementById("editOriginalCode").value;
       const code = document.getElementById("modalCode").value.trim().toUpperCase();
+      const alt_code = document.getElementById("modalAltCode").value.trim().toUpperCase();
       const name = document.getElementById("modalName").value.trim();
       const category = document.getElementById("modalCategory").value.trim();
       const location = document.getElementById("modalLocation").value.trim();
+      const brand = document.getElementById("modalBrand").value.trim();
+      const serial = document.getElementById("modalSerial").value.trim();
       const notes = document.getElementById("modalNotes").value.trim();
+      const assigned_to = document.getElementById("modalAssignedTo").value.trim();
+      const photo_url = document.getElementById("modalPhotoUrl").value.trim();
 
       if (origCode) {
         // 修改既有
         const item = assets.find(a => a.code === origCode);
         if (item) {
+          item.alt_code = alt_code;
           item.name = name;
           item.category = category;
           item.location = location;
+          item.brand = brand;
+          item.serial = serial;
           item.notes = notes;
+          item.assigned_to = assigned_to;
+          item.photo_url = photo_url;
           saveAssetsToStorage(item);
         }
       } else {
         // 新增 (檢查重複)
         const exists = assets.find(a => a.code === code && a.status !== "deleted");
         if (exists) {
-          alert(`資產編號 ${code} 已經存在！請使用其他編號。`);
+          showAlert("編號重複", `資產編號 ${code} 已經存在！請使用其他編號。`);
           return;
         }
         const newItem = {
           code,
+          alt_code,
           name,
           category,
           location,
+          brand,
+          serial,
+          funding: "",
           notes,
+          assigned_to,
+          photo_url,
           status: "unscanned",
           scanned_by: "",
           scanned_at: ""
@@ -883,11 +2199,13 @@
       }
 
       renderTable();
+      renderMyTaskCard();
+      renderAssigneeSummary();
       closeModal();
     }
 
     function deleteItem(code) {
-      if (confirm(`確定要刪除物資 [${code}] 嗎？`)) {
+      showConfirm("確認刪除", `確定要刪除物資 [${code}] 嗎？`, () => {
         // 採取安全軟刪除 (Soft Delete)
         const item = assets.find(a => a.code === code);
         if (item) {
@@ -895,12 +2213,45 @@
           saveAssetsToStorage(item);
           renderTable();
         }
-      }
+      });
     }
 
     // ==========================================
-    // Excel 匯入 / 匯出處理 (SheetJS)
+    // Excel 匯入 / 匯出處理 (專為 A05A 結構深度優化)
     // ==========================================
+
+    // 拆解 A05A 同格雙編號（例如 "EXP-0334-2023-000195-031\nEL0127" 或 "F25-4\nTA0052"）
+    function parseA05ACodes(rawCell) {
+      const parts = String(rawCell)
+        .split(/[\r\n,;]+|\s{2,}/)
+        .map(s => s.trim().toUpperCase())
+        .filter(Boolean);
+
+      if (parts.length === 0) return { primary: "", alt: "" };
+      if (parts.length === 1) return { primary: parts[0], alt: "" };
+
+      // 優先搵中心簡短編號（如 EL0127, TA0052, CH0012, AU0005）作為主編號，其餘歸入總部關聯編號
+      const shortCodeIdx = parts.findIndex(p => /^[A-Z]{2,4}\d{3,5}[A-Z]?$/.test(p));
+      if (shortCodeIdx !== -1) {
+        const primary = parts[shortCodeIdx];
+        const alt = parts.filter((_, idx) => idx !== shortCodeIdx).join(" / ");
+        return { primary, alt };
+      }
+
+      return { primary: parts[0], alt: parts.slice(1).join(" / ") };
+    }
+
+    // 判斷是否為 A05A 分類插行（如 "TA (TABLE)", "EL (ELECTRONIC)", "OTHERS", "AU (AUDIO)"）
+    function detectSectionCategory(row) {
+      const nonEmpty = row.map(c => String(c || "").trim()).filter(Boolean);
+      if (nonEmpty.length === 0 || nonEmpty.length > 3) return null;
+      const joined = nonEmpty.join(" ");
+      // 匹配如 "TA (TABLE)", "CH (CHAIR)", "EL (ELECTRONIC)", "OTHERS" 等大寫分類標題
+      if (/^[A-Z]{2,8}\s*\([A-Z\s/&]+\)/i.test(joined) || /^\(?OTHERS\)?$/i.test(joined)) {
+        return joined.toUpperCase();
+      }
+      return null;
+    }
 
     function handleExcelUpload(event) {
       const file = event.target.files[0];
@@ -910,162 +2261,369 @@
       reader.onload = function(e) {
         const data = new Uint8Array(e.target.result);
         const workbook = XLSX.read(data, { type: "array" });
-        const firstSheetName = workbook.SheetNames[0];
-        const worksheet = workbook.Sheets[firstSheetName];
-        const json = XLSX.utils.sheet_to_json(worksheet, { header: 1 });
-
-        if (json.length < 2) {
-          alert("Excel 檔案內容不足或空白。");
-          return;
-        }
-
-        // 動態分析標題行對應
-        const headers = json[0].map(h => String(h).trim().toLowerCase());
-        let codeIdx = headers.findIndex(h => h.includes("編號") || h.includes("code") || h.includes("id"));
-        let nameIdx = headers.findIndex(h => h.includes("名稱") || h.includes("name") || h.includes("物品"));
-        let catIdx = headers.findIndex(h => h.includes("分類") || h.includes("類別") || h.includes("category"));
-        let locIdx = headers.findIndex(h => h.includes("位置") || h.includes("地點") || h.includes("location"));
-
-        if (codeIdx === -1 || nameIdx === -1) {
-          // 若無明確欄位，預設第 0 欄為編號、第 1 欄為名稱
-          codeIdx = 0;
-          nameIdx = 1;
-        }
 
         let importCount = 0;
         let updateCount = 0;
+        let skippedCancelled = 0;
 
-        for (let i = 1; i < json.length; i++) {
-          const row = json[i];
-          if (!row || !row[codeIdx]) continue;
+        // 支援掃描 Excel 內所有工作表
+        workbook.SheetNames.forEach(sheetName => {
+          const worksheet = workbook.Sheets[sheetName];
+          const json = XLSX.utils.sheet_to_json(worksheet, { header: 1, defval: "" });
+          if (json.length < 2) return;
 
-          const code = String(row[codeIdx]).trim().toUpperCase();
-          const name = row[nameIdx] ? String(row[nameIdx]).trim() : "未命名物品";
-          const category = (catIdx !== -1 && row[catIdx]) ? String(row[catIdx]).trim() : "一般物資";
-          const location = (locIdx !== -1 && row[locIdx]) ? String(row[locIdx]).trim() : "";
+          // 1. 自動向下搜尋頭 40 行，定位真正的表頭行（跳過 A05A 頂部簽名與注意事項）
+          let headerRowIdx = -1;
+          let codeIdx = -1, nameIdx = -1, catIdx = -1, locIdx = -1;
+          let brandIdx = -1, serialIdx = -1, fundIdx = -1, cancelIdx = -1, noteIdx = -1, photoIdx = -1;
 
-          // Upsert 機制：若存在則保留點存狀態只更新名稱；不存在則新增
-          const existing = assets.find(a => a.code === code);
-          if (existing) {
-            existing.name = name;
-            if (category) existing.category = category;
-            if (location) existing.location = location;
-            if (existing.status === "deleted") existing.status = "unscanned";
-            updateCount++;
-          } else {
-            assets.push({
-              code,
-              name,
-              category,
-              location,
-              notes: "",
-              status: "unscanned",
-              scanned_by: "",
-              scanned_at: ""
-            });
-            importCount++;
+          const maxScanRows = Math.min(json.length, 40);
+          for (let r = 0; r < maxScanRows; r++) {
+            const rowStrs = json[r].map(cell => String(cell || "").replace(/\s+/g, "").toLowerCase());
+            const cIdx = rowStrs.findIndex(h => h.includes("物品編號") || h.includes("資產編號") || h === "編號" || h.includes("code"));
+            const nIdx = rowStrs.findIndex(h => h.includes("物品名稱") || h.includes("項目名稱") || h === "名稱" || h.includes("description") || h.includes("name"));
+
+            if (cIdx !== -1 && nIdx !== -1) {
+              headerRowIdx = r;
+              codeIdx = cIdx;
+              nameIdx = nIdx;
+              catIdx = rowStrs.findIndex(h => h.includes("分類") || h.includes("類別") || h.includes("category"));
+              locIdx = rowStrs.findIndex(h => h.includes("位置") || h.includes("地點") || h.includes("存放") || h.includes("location"));
+              brandIdx = rowStrs.findIndex(h => h.includes("牌子") || h.includes("型號") || h.includes("brand") || h.includes("model"));
+              serialIdx = rowStrs.findIndex((h, idx) => idx !== codeIdx && (h.includes("機身") || h.includes("serial") || h.includes("s/n")));
+              fundIdx = rowStrs.findIndex(h => h.includes("經費") || h.includes("funding") || h.includes("來源"));
+              cancelIdx = rowStrs.findIndex(h => h.includes("取消日期") || h.includes("註銷日期") || h.includes("disposal"));
+              noteIdx = rowStrs.findIndex(h => h.includes("備註") || h.includes("remark") || h.includes("電腦名稱"));
+              photoIdx = rowStrs.findIndex(h => h.includes("相片") || h.includes("圖片") || h.includes("photo") || h.includes("image"));
+              break;
+            }
           }
-        }
 
+          // 若無標準表頭（如純簡易範本），回退至第 0 行判斷
+          if (headerRowIdx === -1) {
+            const r0 = json[0].map(h => String(h || "").trim().toLowerCase());
+            codeIdx = r0.findIndex(h => h.includes("編號") || h.includes("code"));
+            nameIdx = r0.findIndex(h => h.includes("名稱") || h.includes("name") || h.includes("物品"));
+            if (codeIdx === -1 || nameIdx === -1) {
+              if (workbook.SheetNames.length === 1) {
+                codeIdx = 0;
+                nameIdx = 1;
+                headerRowIdx = 0;
+              } else {
+                return; // 略過無關的工作表
+              }
+            } else {
+              headerRowIdx = 0;
+              catIdx = r0.findIndex(h => h.includes("分類") || h.includes("category"));
+              locIdx = r0.findIndex(h => h.includes("位置") || h.includes("地點") || h.includes("存放"));
+              brandIdx = r0.findIndex(h => h.includes("牌子") || h.includes("型號"));
+              serialIdx = r0.findIndex((h, idx) => idx !== codeIdx && (h.includes("機身") || h.includes("s/n")));
+              fundIdx = r0.findIndex(h => h.includes("經費"));
+              cancelIdx = r0.findIndex(h => h.includes("取消") || h.includes("註銷"));
+              noteIdx = r0.findIndex(h => h.includes("備註"));
+              photoIdx = r0.findIndex(h => h.includes("相片") || h.includes("photo"));
+            }
+          }
+
+          let currentSectionCat = "";
+
+          for (let i = headerRowIdx + 1; i < json.length; i++) {
+            const row = json[i];
+            if (!row || row.length === 0) continue;
+
+            // 檢查是否為分類插行（如 TA (TABLE)、EL (ELECTRONIC)）
+            const detectedCat = detectSectionCategory(row);
+            if (detectedCat) {
+              currentSectionCat = detectedCat;
+              continue;
+            }
+
+            const rawCodeCell = row[codeIdx];
+            if (rawCodeCell === undefined || rawCodeCell === null || String(rawCodeCell).trim() === "") continue;
+
+            const rawCodeStr = String(rawCodeCell).trim();
+            // 跳過分頁重複出現的表頭行
+            if (rawCodeStr.includes("物品編號") || rawCodeStr.includes("資產編號")) continue;
+
+            // 若取消日期／註銷日期已填寫有效內容，自動略過已註銷舊項目
+            if (cancelIdx !== -1 && row[cancelIdx] !== undefined && row[cancelIdx] !== null) {
+              const cancelVal = String(row[cancelIdx]).trim();
+              if (cancelVal && cancelVal !== "/" && cancelVal !== "-" && cancelVal.toLowerCase() !== "n/a") {
+                skippedCancelled++;
+                continue;
+              }
+            }
+
+            const { primary, alt } = parseA05ACodes(rawCodeStr);
+            if (!primary) continue;
+
+            const name = row[nameIdx] ? String(row[nameIdx]).replace(/\s+/g, " ").trim() : "未命名物品";
+            const rowCat = (catIdx !== -1 && row[catIdx]) ? String(row[catIdx]).trim() : "";
+            const category = rowCat || currentSectionCat || "未分類";
+            const location = (locIdx !== -1 && row[locIdx]) ? String(row[locIdx]).replace(/\s+/g, " ").trim() : "";
+            const brand = (brandIdx !== -1 && row[brandIdx]) ? String(row[brandIdx]).replace(/\s+/g, " ").trim() : "";
+            const serial = (serialIdx !== -1 && row[serialIdx]) ? String(row[serialIdx]).replace(/\s+/g, " ").trim() : "";
+            const funding = (fundIdx !== -1 && row[fundIdx]) ? String(row[fundIdx]).replace(/\s+/g, " ").trim() : "";
+            const notes = (noteIdx !== -1 && row[noteIdx]) ? String(row[noteIdx]).replace(/\s+/g, " ").trim() : "";
+            const photo_url = (photoIdx !== -1 && row[photoIdx]) ? String(row[photoIdx]).trim() : "";
+
+            // Upsert 合併：保留既有掃描進度與派工資料
+            const existing = assets.find(a => a.code === primary);
+            if (existing) {
+              existing.name = name;
+              if (alt) existing.alt_code = alt;
+              if (category) existing.category = category;
+              if (location) existing.location = location;
+              if (brand) existing.brand = brand;
+              if (serial) existing.serial = serial;
+              if (funding) existing.funding = funding;
+              if (notes) existing.notes = notes;
+              if (photo_url) existing.photo_url = photo_url;
+              if (existing.status === "deleted") existing.status = "unscanned";
+              updateCount++;
+            } else {
+              assets.push({
+                code: primary,
+                alt_code: alt,
+                name,
+                category,
+                location,
+                brand,
+                serial,
+                funding,
+                notes,
+                assigned_to: "",
+                photo_url,
+                status: "unscanned",
+                scanned_by: "",
+                scanned_at: "",
+                scan_method: "",
+                manual_reason: ""
+              });
+              importCount++;
+            }
+          }
+        });
+
+        event.target.value = "";
         saveAssetsToStorage(null, true);
         renderTable();
-        alert(`成功匯入！\n新增物資: ${importCount} 筆\n更新資料: ${updateCount} 筆`);
+        renderAssigneeSummary();
+        renderMyTaskCard();
+        showAlert(
+          "Excel 匯入完成",
+          `新增物資：${importCount} 筆\n更新現有資料：${updateCount} 筆` +
+          (skippedCancelled > 0 ? `\n自動略過已註銷項目：${skippedCancelled} 筆` : "")
+        );
         switchTab("list");
       };
       reader.readAsArrayBuffer(file);
     }
 
-    function exportToExcel() {
-      const activeAssets = assets.filter(a => a.status !== "deleted");
-      if (activeAssets.length === 0) {
-        alert("目前清單內沒有任何資料可供匯出。");
+    // 通用貼心排版 Excel 匯出器：支援「首行粗體 + 凍結首行 + 自動欄寬 + 首行篩選箭咀」
+    async function exportStyledWorkbook(dataRows, sheetName, fileName, highlightStatusCol = "") {
+      if (!dataRows || dataRows.length === 0) return;
+
+      // 若 ExcelJS 順利載入，使用進階排版引擎匯出
+      if (typeof ExcelJS !== "undefined") {
+        const workbook = new ExcelJS.Workbook();
+        workbook.creator = "資產點存系統";
+        workbook.created = new Date();
+
+        // ySplit: 1 即「凍結首行檢視」，管理員向下滾動幾百行都一直見到標題
+        const worksheet = workbook.addWorksheet(sheetName, {
+          views: [{ state: "frozen", xSplit: 0, ySplit: 1 }]
+        });
+
+        const headers = Object.keys(dataRows[0]);
+
+        // 計算每欄最佳闊度（中文字計約 2.1 單位，避免標題或內容被截斷）
+        const calcTextWidth = (str) => {
+          let len = 0;
+          for (const ch of String(str || "")) {
+            len += ch.charCodeAt(0) > 255 ? 2.1 : 1.1;
+          }
+          return len;
+        };
+
+        worksheet.columns = headers.map((header) => {
+          let maxLen = calcTextWidth(header) + 4; // 預留空間給自動篩選下拉箭咀
+          dataRows.forEach(row => {
+            const valLen = calcTextWidth(row[header]) + 2;
+            if (valLen > maxLen) maxLen = valLen;
+          });
+          return {
+            header: header,
+            key: header,
+            width: Math.min(Math.max(Math.ceil(maxLen), 12), 45)
+          };
+        });
+
+        // 寫入所有資料列
+        dataRows.forEach(r => worksheet.addRow(r));
+
+        // 設定首行標題：粗體、柔和底色、置中對齊及底線
+        const headerRow = worksheet.getRow(1);
+        headerRow.height = 26;
+        headerRow.eachCell((cell) => {
+          cell.font = { name: "Microsoft JhengHei", bold: true, size: 11, color: { argb: "FF1E293B" } };
+          cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFE0E7FF" } };
+          cell.alignment = { vertical: "middle", horizontal: "left" };
+          cell.border = {
+            bottom: { style: "medium", color: { argb: "FF94A3B8" } },
+            right: { style: "thin", color: { argb: "FFCBD5E1" } }
+          };
+        });
+
+        // 為資料列設定清晰字型，並為「已點存 / 未點存」加上貼心顏色標示
+        const statusColIdx = highlightStatusCol ? headers.indexOf(highlightStatusCol) + 1 : 0;
+        worksheet.eachRow((row, rowNumber) => {
+          if (rowNumber === 1) return;
+          row.height = 21;
+          row.eachCell({ includeEmpty: true }, (cell, colNumber) => {
+            cell.font = { name: "Microsoft JhengHei", size: 10, color: { argb: "FF334155" } };
+            cell.alignment = { vertical: "middle", wrapText: false };
+            cell.border = {
+              bottom: { style: "thin", color: { argb: "FFE2E8F0" } }
+            };
+            if (colNumber === statusColIdx) {
+              const val = String(cell.value || "");
+              if (val === "已點存" || val === "已處理") {
+                cell.font = { name: "Microsoft JhengHei", size: 10, bold: true, color: { argb: "FF047857" } };
+              } else if (val === "未點存" || val === "待處理") {
+                cell.font = { name: "Microsoft JhengHei", size: 10, bold: true, color: { argb: "FFB45309" } };
+              }
+            }
+          });
+        });
+
+        // 自動為首行加上 Excel 篩選器（管理員一打開即可按箭咀篩選「未點存」）
+        worksheet.autoFilter = {
+          from: { row: 1, column: 1 },
+          to: { row: 1, column: headers.length }
+        };
+
+        const buffer = await workbook.xlsx.writeBuffer();
+        const blob = new Blob([buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = fileName;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
         return;
       }
 
-      // 構建結構化的匯出資料
-      const exportData = activeAssets.map(item => ({
-        "資產編號": item.code,
-        "物品名稱": item.name,
-        "分類": item.category || "",
-        "原紀錄位置": item.location || "",
-        "點存狀態": item.status === "scanned" ? "已點存" : "未點存",
-        "點存時間": item.scanned_at || "",
-        "點存人員": item.scanned_by || "",
-        "備註": item.notes || ""
-      }));
-
-      const worksheet = XLSX.utils.json_to_sheet(exportData);
-      const workbook = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(workbook, worksheet, "點存報告");
-
-      // 自動產生檔名帶當天日期
-      const dateStr = new Date().toISOString().split('T')[0];
-      XLSX.writeFile(workbook, `資產點存報告_${dateStr}.xlsx`);
+      // 備援方案 (若外部網絡阻擋 ExcelJS 時回退至 SheetJS)
+      const ws = XLSX.utils.json_to_sheet(dataRows);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, sheetName);
+      XLSX.writeFile(wb, fileName);
     }
 
-    function downloadSampleTemplate() {
+    async function exportToExcel() {
+      const activeAssets = assets.filter(a => a.status !== "deleted");
+      if (activeAssets.length === 0) {
+        showAlert("無法匯出", "目前清單內沒有任何資料可供匯出。");
+        return;
+      }
+
+      // 構建對齊 A05A 核數與管理需求的匯出資料
+      const exportData = activeAssets.map(item => ({
+        "中心物品編號": item.code,
+        "總部/關聯編號": item.alt_code || "",
+        "物品名稱": item.name,
+        "分類": item.category || "",
+        "存放位置": item.location || "",
+        "牌子及型號": item.brand || "",
+        "機身編號(S/N)": item.serial || "",
+        "經費來源": item.funding || "",
+        "備註": item.notes || "",
+        "獲派同事": item.assigned_to || "",
+        "點存狀態": item.status === "scanned" ? "已點存" : "未點存",
+        "點存方式": item.scan_method === "manual" ? "手動輸入" : (item.status === "scanned" ? "鏡頭掃描" : ""),
+        "點存時間": item.scanned_at || "",
+        "點存人員": item.scanned_by || "",
+        "手動點存原因": item.manual_reason || "",
+        "相片連結": item.photo_url || ""
+      }));
+
+      // 自動產生檔名帶當天日期，並套用首行粗體 + 凍結檢視 + 自動欄寬
+      const dateStr = new Date().toISOString().split('T')[0];
+      await exportStyledWorkbook(exportData, "A05A點存報告", `A05A資產點存報告_${dateStr}.xlsx`, "點存狀態");
+    }
+
+    async function downloadSampleTemplate() {
       const sample = [
-        { "資產編號": "EL001", "物品名稱": "投影機 A", "分類": "影音", "位置": "大堂" },
-        { "資產編號": "EL002", "物品名稱": "手提喇叭", "分類": "影音", "位置": "儲物室" },
-        { "資產編號": "EL003", "物品名稱": "活動帳篷 (藍色)", "分類": "戶外器材", "位置": "儲物室" }
+        { "物品名稱": "手提電腦", "物品編號": "EL0139\nEXP-0334-2023-000195-043", "存放位置": "401(辦公室)", "牌子及型號": "Lenovo IdeaPad 5", "機身編號": "PF2IQPY3", "經費來源": "LSG", "備註": "電腦名稱:K018EL0139" },
+        { "物品名稱": "活動摺枱", "物品編號": "TA0052", "存放位置": "4樓大堂", "牌子及型號": "", "機身編號": "", "經費來源": "LSG", "備註": "" }
       ];
-      const ws = XLSX.utils.json_to_sheet(sample);
-      const wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, ws, "物資範本");
-      XLSX.writeFile(wb, "物資匯入範本.xlsx");
+      await exportStyledWorkbook(sample, "A05A匯入範本", "A05A物資匯入範本.xlsx");
     }
 
     function confirmResetInventory() {
-      if (confirm("警告：此操作會將全部物資的「已點存」狀態重設為「未點存」，以便進行新一輪盤點。\n\n確定要重設嗎？")) {
-        assets.forEach(a => {
-          if (a.status !== "deleted") {
-            a.status = "unscanned";
-            a.scanned_by = "";
-            a.scanned_at = "";
-          }
-        });
-        recentScans = [];
-        document.getElementById("recent-scans-list").innerHTML = `<p class="text-slate-400 py-3 text-center">已開始新一輪點存</p>`;
-        saveAssetsToStorage(null, true);
-        renderTable();
-        alert("已成功重設！可開始新一輪點存。");
-      }
+      showConfirm(
+        "重設新一輪點存",
+        "警告：此操作會將全部物資的「已點存」狀態重設為「未點存」，以便進行新一輪盤點。\n\n確定要重設嗎？",
+        () => {
+          assets.forEach(a => {
+            if (a.status !== "deleted") {
+              a.status = "unscanned";
+              a.scanned_by = "";
+              a.scanned_at = "";
+              a.scan_method = "";
+              a.manual_reason = "";
+            }
+          });
+          recentScans = [];
+          document.getElementById("recent-scans-list").innerHTML = `<p class="text-slate-400 py-3 text-center">已開始新一輪點存</p>`;
+          saveAssetsToStorage(null, true);
+          renderTable();
+          showAlert("重設完成", "已成功重設所有點存標記！可開始新一輪點存。");
+        }
+      );
     }
 
     // ==========================================
     // 標籤頁面切換控制
     // ==========================================
     function switchTab(tabId) {
-      document.getElementById("view-scan").classList.add("hidden");
-      document.getElementById("view-list").classList.add("hidden");
-      document.getElementById("view-excel").classList.add("hidden");
-      document.getElementById(`view-${tabId}`).classList.remove("hidden");
+      ["scan", "request", "assign", "list", "excel"].forEach(t => {
+        const viewEl = document.getElementById(`view-${t}`);
+        if (viewEl) viewEl.classList.toggle("hidden", t !== tabId);
 
-      // 手機底欄與桌面標籤樣式切換 (不影響隱藏邏輯)
-      ["scan", "list", "excel"].forEach(t => {
         const btnM = document.getElementById(`tab-btn-${t}-m`);
         const btnPc = document.getElementById(`tab-btn-${t}-pc`);
-        
+
         if (t === tabId) {
-          // 啟用狀態
-          btnM.classList.remove("text-slate-400", "font-medium");
-          btnM.classList.add("text-brand-600", "font-bold");
-          
-          btnPc.classList.remove("border-transparent", "text-slate-500", "font-medium");
-          btnPc.classList.add("border-b-2", "border-brand-600", "text-brand-600", "font-semibold");
+          if (btnM) {
+            btnM.classList.remove("text-slate-400", "font-medium");
+            btnM.classList.add("text-brand-600", "font-bold");
+          }
+          if (btnPc) {
+            btnPc.classList.remove("border-transparent", "text-slate-500", "font-medium");
+            btnPc.classList.add("border-b-2", "border-brand-600", "text-brand-600", "font-semibold");
+          }
         } else {
-          // 閒置狀態
-          btnM.classList.remove("text-brand-600", "font-bold");
-          btnM.classList.add("text-slate-400", "font-medium");
-          
-          btnPc.classList.remove("border-brand-600", "text-brand-600", "font-semibold");
-          btnPc.classList.add("border-transparent", "text-slate-500", "font-medium");
+          if (btnM) {
+            btnM.classList.remove("text-brand-600", "font-bold");
+            btnM.classList.add("text-slate-400", "font-medium");
+          }
+          if (btnPc) {
+            btnPc.classList.remove("border-brand-600", "text-brand-600", "font-semibold");
+            btnPc.classList.add("border-transparent", "text-slate-500", "font-medium");
+          }
         }
       });
 
-      if (tabId === "list") {
-        renderTable();
+      if (tabId === "list") renderTable();
+      if (tabId === "assign") {
+        populateCategoryFilter();
+        renderAssigneeSummary();
       }
+      if (tabId === "request") renderAdminRequests();
     }
   </script>
 </body>
